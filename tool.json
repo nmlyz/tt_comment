@@ -1,0 +1,12 @@
+{
+  "name": "TikTok LIVE コメントビューアー",
+  "desc": "TikTok LIVE のコメントをブラウザで流して見られるビューアー。配信者名を指定して開けます。",
+  "cat": "stream",
+  "tags": [
+    "配信",
+    "TikTok"
+  ],
+  "url": "https://nmlyz.github.io/tt_comment/",
+  "color": "#e85d9e",
+  "icon": "comment"
+}
