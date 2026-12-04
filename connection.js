@@ -84,36 +84,18 @@ class TikTokIOConnection {
     if (sdk && typeof sdk.createWebSocketUrl === 'function') {
 
       try {
-        return this.withClientId(
-          sdk.createWebSocketUrl({
-            uniqueId: uniqueId,
-            apiKey: this.apiKey
-          })
-        );
+        return sdk.createWebSocketUrl({
+          uniqueId: uniqueId,
+          apiKey: this.apiKey
+        });
       } catch (e) {
         // フォールバックへ
       }
     }
 
-    return this.withClientId(
-      'wss://ws.eulerstream.com' +
+    return 'wss://ws.eulerstream.com' +
       '?uniqueId=' + encodeURIComponent(uniqueId) +
-      '&apiKey=' + encodeURIComponent(this.apiKey)
-    );
-  }
-
-  // 端末IDを接続URLのクライアント識別として付ける
-  withClientId(url) {
-
-    if (!url || !this.deviceId) {
-      return url;
-    }
-
-    const sep =
-      url.indexOf('?') >= 0 ? '&' : '?';
-
-    return url + sep +
-      'clientId=' + encodeURIComponent(this.deviceId);
+      '&apiKey=' + encodeURIComponent(this.apiKey);
   }
 
   static getDeviceId() {
