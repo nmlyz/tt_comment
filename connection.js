@@ -848,9 +848,10 @@ class TikTokIOConnection {
 
    WebSocket受信をUIから切り離した受信役。
    - 端末IDごとに接続を識別する
-   - 受信したコメント等を端末ID＋ユーザー名で
+   - 受信したコメント等をユーザー名で
      名前空間を分けた localStorage リングバッファ
      （最新300件）に保存し、起動時に復元できるようにする
+     （旧形式の端末ID付きキーが残っていれば引き継ぐ）
    - 切断時は指数バックオフで自動再接続する
    表示側はこのクラスのイベント購読だけを行う。
 ========================================================= */
@@ -960,9 +961,41 @@ class LiveReceiver {
   bufferKey() {
 
     return 'ttc_buffer_' +
-      this.deviceId +
-      '_' +
       (this.uniqueId || '');
+  }
+
+  legacyBufferKeys() {
+
+    const keys = [];
+
+    try {
+
+      const suffix =
+        '_' + (this.uniqueId || '');
+
+      for (
+        let i = 0;
+        i < window.localStorage.length;
+        i++
+      ) {
+
+        const k =
+          window.localStorage.key(i);
+
+        if (
+          k &&
+          k.indexOf('ttc_buffer_') === 0 &&
+          k.length > suffix.length &&
+          k.slice(-suffix.length) === suffix &&
+          k !== this.bufferKey()
+        ) {
+          keys.push(k);
+        }
+      }
+
+    } catch (e) {}
+
+    return keys;
   }
 
   loadBuffer() {
@@ -988,6 +1021,50 @@ class LiveReceiver {
 
     } catch (e) {
       this.buffer = [];
+    }
+
+    if (!this.buffer.length) {
+
+      // 旧形式（端末ID付き）キーに残っている履歴を引き継ぐ
+      let best = null;
+      let bestKey = null;
+
+      this.legacyBufferKeys().forEach(k => {
+
+        try {
+
+          const parsed = JSON.parse(
+            window.localStorage.getItem(k)
+          );
+
+          if (
+            Array.isArray(parsed) &&
+            parsed.length &&
+            (
+              !best ||
+              parsed.length > best.length
+            )
+          ) {
+            best = parsed;
+            bestKey = k;
+          }
+
+        } catch (e) {}
+      });
+
+      if (best) {
+
+        this.buffer =
+          best.slice(-LiveReceiver.BUFFER_MAX);
+
+        this.saveBuffer();
+
+        try {
+          window.localStorage.removeItem(
+            bestKey
+          );
+        } catch (e) {}
+      }
     }
   }
 
