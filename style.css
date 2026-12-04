@@ -89,16 +89,16 @@ main {
     min-width: 0;
     height: 38px;
     padding: 0 11px;
-    border: 1px solid #4a494f;
+    border: 1px solid #b9b9c9;
     border-radius: 7px;
     outline: none;
-    background: #303035;
-    color: #f1f1f3;
+    background: #e9e9f2;
+    color: #111111;
     font-size: 14px;
 }
 
 #uniqueIdInput::placeholder {
-    color: #9b9ba2;
+    color: #6d6d78;
 }
 
 #uniqueIdInput:focus {
@@ -156,6 +156,26 @@ main {
     font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+#deviceIdText {
+    flex-shrink: 0;
+    color: #8f929c;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+#liveVideoPanel {
+    background: #000000;
+    flex-shrink: 0;
+}
+
+#liveVideo {
+    display: block;
+    width: 100%;
+    max-height: 38vh;
+    aspect-ratio: 16 / 9;
+    background: #000000;
 }
 
 #roomStats {

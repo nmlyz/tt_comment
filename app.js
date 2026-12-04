@@ -2,6 +2,20 @@ let backendUrl = "https://sacrifice-nico.com";
 
 let connection = new TikTokIOConnection(backendUrl);
 
+/*
+ * 受信は LiveReceiver に寄せる。
+ * 表示側は receiver のイベント購読だけを行う。
+ */
+let receiver = new LiveReceiver(connection);
+
+/* 復元表示したコメントの重複判定用キー */
+const restoredCommentKeys =
+    new Set();
+
+/* 映像プレイヤーの後片付け */
+let liveVideoCleanup =
+    null;
+
 let viewerCount = 0;
 let likeCount = 0;
 let diamondsCount = 0;
@@ -1996,6 +2010,9 @@ $(document).ready(
         loadUrlSettings();
 
 
+        setupReceiverUi();
+
+
         setupGiftAudioButton();
 
         setupBgmButton();
@@ -2107,77 +2124,52 @@ function connect() {
 
 
     if (
-        uniqueId !== ''
+        uniqueId === ''
     ) {
-
-        $('#stateText').text(
-            '接続中...'
-        );
-
-
-        connection.connect(
-            uniqueId,
-            {
-                enableExtendedGiftInfo: true
-            }
-        ).then(
-            state => {
-
-                $('#stateText').text(
-                    '接続:  ' +
-                    state.roomId
-                );
-
-
-                viewerCount =
-                    0;
-
-                likeCount =
-                    0;
-
-                diamondsCount =
-                    0;
-
-
-                viewerMap.clear();
-
-
-                updateRoomStats();
-
-                updateViewerList();
-            }
-        ).catch(
-            errorMessage => {
-
-                $('#stateText').text(
-                    String(
-                        errorMessage
-                    )
-                );
-
-
-                if (
-                    window.settings.username
-                ) {
-
-                    setTimeout(
-                        () => {
-
-                            connect();
-
-                        },
-                        30000
-                    );
-                }
-            }
-        );
-
-    } else {
 
         alert(
             'ユーザーIDを入力してください。'
         );
+
+        return;
     }
+
+
+    window.settings.username =
+        uniqueId;
+
+
+    $('#uniqueIdInput').val(
+        uniqueId
+    );
+
+
+    viewerCount =
+        0;
+
+    likeCount =
+        0;
+
+    diamondsCount =
+        0;
+
+
+    viewerMap.clear();
+
+
+    updateRoomStats();
+
+    updateViewerList();
+
+
+    /*
+     * 受信開始。
+     * 保存済みバッファの復元表示→接続→
+     * 切断時は Receiver が自動再接続する。
+     */
+    receiver.start(
+        uniqueId
+    );
 }
 
 
@@ -4053,7 +4045,7 @@ function closeViewerMenu() {
    ROOM USER
 ========================================================= */
 
-connection.on(
+receiver.on(
     'roomUser',
     (msg) => {
 
@@ -4084,7 +4076,7 @@ connection.on(
 let joinMsgDelay = 0;
 
 
-connection.on(
+receiver.on(
     'member',
     (msg) => {
 
@@ -4154,13 +4146,30 @@ connection.on(
    CHAT EVENT
 ========================================================= */
 
-connection.on(
+receiver.on(
     'chat',
     (msg) => {
 
         if (
             window.settings.showChats ===
             "0"
+        ) {
+
+            return;
+        }
+
+
+        const restoredKey =
+            getCommentDuplicateKey(
+                msg
+            );
+
+
+        if (
+            restoredKey &&
+            restoredCommentKeys.has(
+                restoredKey
+            )
         ) {
 
             return;
@@ -4202,7 +4211,7 @@ connection.on(
    GIFT EVENT
 ========================================================= */
 
-connection.on(
+receiver.on(
     'gift',
     (data) => {
 
@@ -4258,7 +4267,7 @@ connection.on(
    SOCIAL
 ========================================================= */
 
-connection.on(
+receiver.on(
     'social',
     (data) => {
 
@@ -4312,7 +4321,7 @@ connection.on(
    LIKE
 ========================================================= */
 
-connection.on(
+receiver.on(
     'like',
     (data) => {
 
@@ -4381,7 +4390,7 @@ connection.on(
    STREAM END
 ========================================================= */
 
-connection.on(
+receiver.on(
     'streamEnd',
     () => {
 
@@ -4390,18 +4399,489 @@ connection.on(
         );
 
 
-        if (
-            window.settings.username
-        ) {
-
-            setTimeout(
-                () => {
-
-                    connect();
-
-                },
-                30000
-            );
-        }
+        /* 再接続は Receiver が指数バックオフで行う */
     }
 );
+
+/* =========================================================
+   RECEIVER UI
+   - ステータス行（常時表示）に接続状態と端末IDを出す
+   - 起動時は保存済みバッファを先に復元表示する
+   - 画面復帰・回線復帰で即時再接続を試みる
+   - 配信URLが取れたときだけ映像パネルを出す
+========================================================= */
+
+function setupReceiverUi() {
+
+    const deviceText =
+        $('#deviceIdText');
+
+
+    if (deviceText.length) {
+
+        deviceText.text(
+            '端末 ' +
+            receiver.deviceId.slice(0, 11)
+        );
+    }
+
+
+    receiver.on(
+        'status',
+        (status) => {
+
+            if (!status) {
+                return;
+            }
+
+
+            let text =
+                status.message || '';
+
+
+            if (
+                status.state ===
+                'reconnecting'
+            ) {
+
+                text =
+                    '再接続中…（' +
+                    status.attempt +
+                    '回目）';
+            }
+
+
+            if (
+                status.state ===
+                'connecting' &&
+                status.attempt > 0
+            ) {
+
+                text =
+                    '再接続中…（' +
+                    status.attempt +
+                    '回目）';
+            }
+
+
+            $('#stateText').text(
+                text
+            );
+        }
+    );
+
+
+    receiver.on(
+        'restore',
+        (items) => {
+
+            renderRestoredItems(
+                items
+            );
+        }
+    );
+
+
+    receiver.on(
+        'streamInfo',
+        (urls) => {
+
+            showLiveVideo(
+                urls
+            );
+        }
+    );
+
+
+    document.addEventListener(
+        'visibilitychange',
+        () => {
+
+            if (
+                !document.hidden
+            ) {
+
+                receiver.poke();
+            }
+        }
+    );
+
+
+    window.addEventListener(
+        'pageshow',
+        () => {
+
+            receiver.poke();
+        }
+    );
+
+
+    window.addEventListener(
+        'online',
+        () => {
+
+            receiver.poke();
+        }
+    );
+}
+
+
+/* =========================================================
+   RESTORE
+========================================================= */
+
+function renderRestoredItems(items) {
+
+    if (
+        !Array.isArray(items)
+    ) {
+        return;
+    }
+
+
+    items.forEach(item => {
+
+        if (!item || !item.data) {
+            return;
+        }
+
+
+        const data =
+            item.data;
+
+
+        if (item.kind === 'chat') {
+
+            const key =
+                getCommentDuplicateKey(
+                    data
+                );
+
+
+            if (key) {
+
+                restoredCommentKeys.add(
+                    key
+                );
+            }
+
+
+            addChatItem(
+                '',
+                data,
+                data.comment ||
+                data.content ||
+                ''
+            );
+
+        } else if (
+            item.kind === 'gift'
+        ) {
+
+            addGiftItem(
+                data
+            );
+
+        } else if (
+            item.kind === 'social'
+        ) {
+
+            let color =
+                '#2fb816';
+
+
+            if (
+                data.displayType &&
+                data.displayType.includes(
+                    'follow'
+                )
+            ) {
+
+                color =
+                    '#ff005e';
+            }
+
+
+            let label =
+                data.label ||
+                '';
+
+
+            label =
+                label.replace(
+                    '{0:user}',
+                    ''
+                );
+
+
+            addChatItem(
+                color,
+                data,
+                label
+            );
+        }
+    });
+}
+
+
+/* =========================================================
+   LIVE VIDEO
+========================================================= */
+
+function loadPlayerScript(url) {
+
+    return new Promise(
+        (resolve, reject) => {
+
+            const existing =
+                document.querySelector(
+                    'script[data-player-src="' +
+                    url +
+                    '"]'
+                );
+
+
+            if (existing) {
+
+                resolve();
+
+                return;
+            }
+
+
+            const script =
+                document.createElement(
+                    'script'
+                );
+
+
+            script.src =
+                url;
+
+            script.setAttribute(
+                'data-player-src',
+                url
+            );
+
+            script.onload =
+                () => resolve();
+
+            script.onerror =
+                () => reject(
+                    new Error(
+                        'player load failed'
+                    )
+                );
+
+
+            document.head.appendChild(
+                script
+            );
+        }
+    );
+}
+
+
+function cleanupLiveVideo() {
+
+    if (liveVideoCleanup) {
+
+        try {
+            liveVideoCleanup();
+        } catch (e) {
+            // ignore
+        }
+
+
+        liveVideoCleanup =
+            null;
+    }
+}
+
+
+function showLiveVideo(urls) {
+
+    const panel =
+        document.getElementById(
+            'liveVideoPanel'
+        );
+
+
+    const video =
+        document.getElementById(
+            'liveVideo'
+        );
+
+
+    if (!panel || !video) {
+        return;
+    }
+
+
+    if (
+        !urls ||
+        (!urls.hls && !urls.flv)
+    ) {
+        return;
+    }
+
+
+    cleanupLiveVideo();
+
+
+    panel.style.display =
+        'block';
+
+
+    const tryPlay = () => {
+
+        try {
+
+            const promise =
+                video.play();
+
+
+            if (promise) {
+
+                promise.catch(
+                    () => {}
+                );
+            }
+
+        } catch (e) {
+            // ignore
+        }
+    };
+
+
+    /* iOS Safari 等の HLS ネイティブ再生 */
+    if (
+        urls.hls &&
+        video.canPlayType(
+            'application/vnd.apple.mpegurl'
+        )
+    ) {
+
+        video.src =
+            urls.hls;
+
+        video.addEventListener(
+            'loadedmetadata',
+            tryPlay,
+            { once: true }
+        );
+
+
+        liveVideoCleanup =
+            () => {
+
+                video.removeAttribute(
+                    'src'
+                );
+
+                video.load();
+            };
+
+
+        return;
+    }
+
+
+    /* FLV は mpegts.js で再生 */
+    if (urls.flv) {
+
+        loadPlayerScript(
+            'https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js'
+        ).then(() => {
+
+            if (
+                !window.mpegts ||
+                !window.mpegts.isSupported()
+            ) {
+                return;
+            }
+
+
+            const player =
+                window.mpegts.createPlayer(
+                    {
+                        type: 'flv',
+                        isLive: true,
+                        url: urls.flv
+                    }
+                );
+
+
+            player.attachMediaElement(
+                video
+            );
+
+            player.load();
+
+            tryPlay();
+
+
+            liveVideoCleanup =
+                () => {
+
+                    try {
+                        player.destroy();
+                    } catch (e) {
+                        // ignore
+                    }
+                };
+
+        }).catch(() => {});
+
+
+        return;
+    }
+
+
+    /* HLS のみでネイティブ再生不可の場合は hls.js */
+    if (urls.hls) {
+
+        loadPlayerScript(
+            'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js'
+        ).then(() => {
+
+            if (
+                !window.Hls ||
+                !window.Hls.isSupported()
+            ) {
+                return;
+            }
+
+
+            const hls =
+                new window.Hls();
+
+
+            hls.loadSource(
+                urls.hls
+            );
+
+            hls.attachMedia(
+                video
+            );
+
+            hls.on(
+                window.Hls.Events
+                    .MANIFEST_PARSED,
+                tryPlay
+            );
+
+
+            liveVideoCleanup =
+                () => {
+
+                    try {
+                        hls.destroy();
+                    } catch (e) {
+                        // ignore
+                    }
+                };
+
+        }).catch(() => {});
+    }
+}

@@ -11,6 +11,11 @@ class TikTokIOConnection {
     this.options = null;
     this.socket = null;
 
+    this.deviceId =
+      TikTokIOConnection.getDeviceId();
+
+    this.roomId = null;
+
     this.handlers = {};
     this._generation = 0;
     this._sdkPromise = null;
@@ -79,18 +84,224 @@ class TikTokIOConnection {
     if (sdk && typeof sdk.createWebSocketUrl === 'function') {
 
       try {
-        return sdk.createWebSocketUrl({
-          uniqueId: uniqueId,
-          apiKey: this.apiKey
-        });
+        return this.withClientId(
+          sdk.createWebSocketUrl({
+            uniqueId: uniqueId,
+            apiKey: this.apiKey
+          })
+        );
       } catch (e) {
         // フォールバックへ
       }
     }
 
-    return 'wss://ws.eulerstream.com' +
+    return this.withClientId(
+      'wss://ws.eulerstream.com' +
       '?uniqueId=' + encodeURIComponent(uniqueId) +
-      '&apiKey=' + encodeURIComponent(this.apiKey);
+      '&apiKey=' + encodeURIComponent(this.apiKey)
+    );
+  }
+
+  // 端末IDを接続URLのクライアント識別として付ける
+  withClientId(url) {
+
+    if (!url || !this.deviceId) {
+      return url;
+    }
+
+    const sep =
+      url.indexOf('?') >= 0 ? '&' : '?';
+
+    return url + sep +
+      'clientId=' + encodeURIComponent(this.deviceId);
+  }
+
+  static getDeviceId() {
+
+    const KEY = 'ttc_device_id';
+
+    try {
+
+      let id =
+        window.localStorage.getItem(KEY);
+
+      if (id) {
+        return id;
+      }
+
+      id = 'd-' +
+        Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 10);
+
+      window.localStorage.setItem(KEY, id);
+
+      return id;
+
+    } catch (e) {
+
+      return 'd-ephemeral';
+    }
+  }
+
+  disconnect() {
+
+    this._generation++;
+
+    if (this.socket) {
+
+      try {
+        this.socket.close();
+      } catch (e) {
+        // ignore
+      }
+
+      this.socket = null;
+    }
+  }
+
+  // ペイロード内から配信URL（HLS / FLV）を探す
+  static extractStreamUrls(root) {
+
+    const found = { hls: '', flv: '' };
+    const seen = new Set();
+
+    const pickFromMap = (map) => {
+
+      if (!map || typeof map !== 'object') {
+        return '';
+      }
+
+      const order =
+        ['FULL_HD1', 'HD1', 'SD1', 'SD2', 'LD', 'FULL_HD', 'HD', 'SD'];
+
+      for (const key of order) {
+
+        if (
+          typeof map[key] === 'string' &&
+          map[key].startsWith('http')
+        ) {
+          return map[key];
+        }
+      }
+
+      for (const key of Object.keys(map)) {
+
+        if (
+          typeof map[key] === 'string' &&
+          map[key].startsWith('http')
+        ) {
+          return map[key];
+        }
+      }
+
+      return '';
+    };
+
+    const walk = (node, depth) => {
+
+      if (
+        !node ||
+        typeof node !== 'object' ||
+        depth > 6 ||
+        seen.has(node)
+      ) {
+        return;
+      }
+
+      seen.add(node);
+
+      for (const key of Object.keys(node)) {
+
+        const value = node[key];
+        const lower = key.toLowerCase();
+
+        if (
+          !found.hls &&
+          lower.includes('hls_pull_url')
+        ) {
+
+          if (
+            typeof value === 'string' &&
+            value.startsWith('http')
+          ) {
+            found.hls = value;
+          } else {
+            found.hls = pickFromMap(value);
+          }
+        }
+
+        if (
+          !found.flv &&
+          lower.includes('flv_pull_url')
+        ) {
+
+          if (
+            typeof value === 'string' &&
+            value.startsWith('http')
+          ) {
+            found.flv = value;
+          } else {
+            found.flv = pickFromMap(value);
+          }
+        }
+
+        if (
+          typeof value === 'object' &&
+          value !== null
+        ) {
+          walk(value, depth + 1);
+        }
+      }
+    };
+
+    walk(root, 0);
+
+    return (found.hls || found.flv) ? found : null;
+  }
+
+  emitStreamInfo(data) {
+
+    const urls =
+      TikTokIOConnection.extractStreamUrls(data);
+
+    if (urls) {
+      this.emitLocal('streamInfo', urls);
+    }
+
+    return urls;
+  }
+
+  // Euler のルーム情報APIから配信URLを試みる（取れない場合は null）
+  async fetchStreamUrls(roomId) {
+
+    if (!roomId) {
+      return null;
+    }
+
+    try {
+
+      const res = await fetch(
+        'https://api.eulerstream.com/webcast/rooms/' +
+        encodeURIComponent(roomId) +
+        '/room_info',
+        {
+          headers: {
+            'x-api-key': this.apiKey
+          }
+        }
+      );
+
+      if (!res || !res.ok) {
+        return null;
+      }
+
+      const json = await res.json();
+
+      return this.emitStreamInfo(json);
+
+    } catch (e) {
+      return null;
+    }
   }
 
   connect(uniqueId, options) {
@@ -295,8 +506,23 @@ class TikTokIOConnection {
 
       case 'roomInfo': {
 
+        const info =
+          data.roomInfo || data || {};
+
+        const rid =
+          data.roomId ||
+          info.id ||
+          data.id ||
+          null;
+
+        if (rid) {
+          this.roomId = rid;
+        }
+
+        this.emitStreamInfo(data);
+
         if (onRoom) {
-          onRoom(data.roomId || data.id || null);
+          onRoom(rid);
         }
 
         break;
@@ -633,3 +859,348 @@ class TikTokIOConnection {
     return '';
   }
 }
+
+
+/* =========================================================
+   LIVE RECEIVER
+
+   WebSocket受信をUIから切り離した受信役。
+   - 端末IDごとに接続を識別する
+   - 受信したコメント等を端末ID＋ユーザー名で
+     名前空間を分けた localStorage リングバッファ
+     （最新300件）に保存し、起動時に復元できるようにする
+   - 切断時は指数バックオフで自動再接続する
+   表示側はこのクラスのイベント購読だけを行う。
+========================================================= */
+
+class LiveReceiver {
+
+  constructor(connection) {
+
+    this.connection =
+      connection || new TikTokIOConnection();
+
+    this.deviceId =
+      this.connection.deviceId ||
+      TikTokIOConnection.getDeviceId();
+
+    this.handlers = {};
+
+    this.uniqueId = null;
+    this.roomId = null;
+
+    this.started = false;
+    this.connected = false;
+    this.connecting = false;
+
+    this.retryCount = 0;
+    this.retryTimer = null;
+
+    this.buffer = [];
+
+    const self = this;
+
+    ['chat', 'gift', 'like', 'social', 'member', 'roomUser']
+      .forEach(name => {
+
+        this.connection.on(name, (data) => {
+
+          if (
+            name === 'chat' ||
+            name === 'gift' ||
+            name === 'social'
+          ) {
+            self.pushBuffer(name, data);
+          }
+
+          self.emitLocal(name, data);
+        });
+      });
+
+    this.connection.on('streamInfo', (urls) => {
+      self.emitLocal('streamInfo', urls);
+    });
+
+    this.connection.on('streamEnd', (data) => {
+
+      self.connected = false;
+
+      self.emitLocal('streamEnd', data);
+
+      self.scheduleRetry();
+    });
+  }
+
+  on(eventName, eventHandler) {
+
+    if (!this.handlers[eventName]) {
+      this.handlers[eventName] = [];
+    }
+
+    this.handlers[eventName].push(eventHandler);
+  }
+
+  emitLocal(eventName, data) {
+
+    const list = this.handlers[eventName];
+
+    if (!list) {
+      return;
+    }
+
+    list.slice().forEach(handler => {
+
+      try {
+        handler(data);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  }
+
+  emitStatus(state, message, extra) {
+
+    const payload = {
+      state: state,
+      message: message || '',
+      deviceId: this.deviceId,
+      roomId: this.roomId,
+      attempt: this.retryCount
+    };
+
+    if (extra) {
+      Object.assign(payload, extra);
+    }
+
+    this.emitLocal('status', payload);
+  }
+
+  bufferKey() {
+
+    return 'ttc_buffer_' +
+      this.deviceId +
+      '_' +
+      (this.uniqueId || '');
+  }
+
+  loadBuffer() {
+
+    this.buffer = [];
+
+    try {
+
+      const raw =
+        window.localStorage.getItem(
+          this.bufferKey()
+        );
+
+      if (raw) {
+
+        const parsed = JSON.parse(raw);
+
+        if (Array.isArray(parsed)) {
+          this.buffer =
+            parsed.slice(-LiveReceiver.BUFFER_MAX);
+        }
+      }
+
+    } catch (e) {
+      this.buffer = [];
+    }
+  }
+
+  saveBuffer() {
+
+    try {
+
+      window.localStorage.setItem(
+        this.bufferKey(),
+        JSON.stringify(
+          this.buffer.slice(-LiveReceiver.BUFFER_MAX)
+        )
+      );
+
+    } catch (e) {
+      // 保存できなくても受信は続ける
+    }
+  }
+
+  pushBuffer(kind, data) {
+
+    if (!this.started || !data) {
+      return;
+    }
+
+    try {
+
+      this.buffer.push({
+        kind: kind,
+        ts: Date.now(),
+        data: JSON.parse(JSON.stringify(data))
+      });
+
+      if (this.buffer.length > LiveReceiver.BUFFER_MAX) {
+        this.buffer =
+          this.buffer.slice(-LiveReceiver.BUFFER_MAX);
+      }
+
+      this.saveBuffer();
+
+    } catch (e) {
+      // 循環参照等で保存できないデータは捨てる
+    }
+  }
+
+  start(uniqueId) {
+
+    const changed =
+      this.uniqueId !== uniqueId;
+
+    if (changed) {
+
+      this.stop();
+
+      this.uniqueId = uniqueId;
+      this.roomId = null;
+      this.retryCount = 0;
+
+      this.loadBuffer();
+
+      if (this.buffer.length) {
+        this.emitLocal(
+          'restore',
+          this.buffer.slice()
+        );
+      }
+    }
+
+    this.started = true;
+
+    this.attempt();
+  }
+
+  stop() {
+
+    this.started = false;
+    this.connected = false;
+    this.connecting = false;
+
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  attempt() {
+
+    if (
+      !this.started ||
+      this.connecting ||
+      this.connected
+    ) {
+      return;
+    }
+
+    this.connecting = true;
+
+    this.emitStatus(
+      'connecting',
+      '接続中...'
+    );
+
+    const self = this;
+
+    this.connection.connect(
+      this.uniqueId,
+      {
+        enableExtendedGiftInfo: true
+      }
+    ).then(state => {
+
+      self.connecting = false;
+      self.connected = true;
+      self.retryCount = 0;
+
+      if (state && state.roomId) {
+        self.roomId = state.roomId;
+      }
+
+      self.emitStatus(
+        'connected',
+        '接続:  ' + (self.roomId || self.uniqueId)
+      );
+
+      if (self.roomId) {
+        self.connection
+          .fetchStreamUrls(self.roomId)
+          .catch(() => {});
+      }
+
+    }).catch(errorMessage => {
+
+      self.connecting = false;
+      self.connected = false;
+
+      self.emitStatus(
+        'error',
+        String(errorMessage)
+      );
+
+      self.scheduleRetry();
+    });
+  }
+
+  scheduleRetry() {
+
+    if (!this.started || this.retryTimer) {
+      return;
+    }
+
+    this.retryCount++;
+
+    const delay = Math.min(
+      LiveReceiver.RETRY_MAX_MS,
+      LiveReceiver.RETRY_BASE_MS *
+        Math.pow(2, Math.min(this.retryCount - 1, 5))
+    );
+
+    this.emitStatus(
+      'reconnecting',
+      '切断されました。再接続します…',
+      { nextRetryMs: delay }
+    );
+
+    const self = this;
+
+    this.retryTimer = setTimeout(() => {
+
+      self.retryTimer = null;
+
+      self.attempt();
+
+    }, delay);
+  }
+
+  // 画面復帰・回線復帰時に即時再接続を試みる
+  poke() {
+
+    if (
+      !this.started ||
+      this.connected ||
+      this.connecting
+    ) {
+      return;
+    }
+
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+
+    this.attempt();
+  }
+}
+
+LiveReceiver.BUFFER_MAX = 300;
+LiveReceiver.RETRY_BASE_MS = 1000;
+LiveReceiver.RETRY_MAX_MS = 30000;
