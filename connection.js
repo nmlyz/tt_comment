@@ -77,25 +77,79 @@ class TikTokIOConnection {
     return this._sdkPromise;
   }
 
+  // 年齢制限等の配信は未ログインだと「配信していない」扱いになる。
+  // 本人の TikTok ログインセッション（sessionid / tt-target-idc）を
+  // 端末内 localStorage に保存してある場合だけ接続に付ける。
+  static getSession() {
+
+    try {
+
+      const sessionId =
+        window.localStorage.getItem('ttc_session_id');
+
+      if (!sessionId) {
+        return null;
+      }
+
+      return {
+        sessionId: sessionId,
+        ttTargetIdc:
+          window.localStorage.getItem(
+            'ttc_tt_target_idc'
+          ) || null
+      };
+
+    } catch (e) {
+      return null;
+    }
+  }
+
   async buildUrl(uniqueId) {
 
     const sdk = await this.loadSdk();
+    const session =
+      TikTokIOConnection.getSession();
 
     if (sdk && typeof sdk.createWebSocketUrl === 'function') {
 
       try {
-        return sdk.createWebSocketUrl({
+
+        const options = {
           uniqueId: uniqueId,
           apiKey: this.apiKey
-        });
+        };
+
+        if (session) {
+          options.sessionId = session.sessionId;
+
+          if (session.ttTargetIdc) {
+            options.ttTargetIdc =
+              session.ttTargetIdc;
+          }
+        }
+
+        return sdk.createWebSocketUrl(options);
       } catch (e) {
         // フォールバックへ
       }
     }
 
-    return 'wss://ws.eulerstream.com' +
+    let url = 'wss://ws.eulerstream.com' +
       '?uniqueId=' + encodeURIComponent(uniqueId) +
       '&apiKey=' + encodeURIComponent(this.apiKey);
+
+    if (session) {
+
+      url += '&sessionId=' +
+        encodeURIComponent(session.sessionId);
+
+      if (session.ttTargetIdc) {
+        url += '&ttTargetIdc=' +
+          encodeURIComponent(session.ttTargetIdc);
+      }
+    }
+
+    return url;
   }
 
   static getDeviceId() {
