@@ -287,6 +287,50 @@ function loadUrlSettings() {
 
 
     if (
+        window.settings.sessionId
+    ) {
+
+        try {
+
+            window.localStorage.setItem(
+                'ttc_session_id',
+                String(
+                    window.settings.sessionId
+                ).trim()
+            );
+
+            if (
+                window.settings.ttTargetIdc
+            ) {
+
+                window.localStorage.setItem(
+                    'ttc_tt_target_idc',
+                    String(
+                        window.settings.ttTargetIdc
+                    ).trim()
+                );
+            }
+
+        } catch (e) {}
+
+        delete window.settings.sessionId;
+        delete window.settings.ttTargetIdc;
+
+        params.delete('sessionId');
+        params.delete('ttTargetIdc');
+
+        const query = params.toString();
+
+        window.history.replaceState(
+            null,
+            '',
+            window.location.pathname +
+            (query ? '?' + query : '')
+        );
+    }
+
+
+    if (
         window.settings.giftSound
     ) {
 
