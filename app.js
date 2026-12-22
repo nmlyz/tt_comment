@@ -4444,8 +4444,11 @@ function setupReceiverUi() {
                 'reconnecting'
             ) {
 
+                // 理由（オフライン等）を隠さずそのまま出す
                 text =
-                    '再接続中…（' +
+                    (status.message ||
+                        '再接続中…') +
+                    '（' +
                     status.attempt +
                     '回目）';
             }
@@ -4478,6 +4481,18 @@ function setupReceiverUi() {
             renderRestoredItems(
                 items
             );
+        }
+    );
+
+
+    receiver.on(
+        'restoreClear',
+        () => {
+
+            // 過去配信の履歴表示を消す
+            $('.chatcontainer').empty();
+            $('.giftcontainer').empty();
+            restoredCommentKeys.clear();
         }
     );
 
