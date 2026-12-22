@@ -331,7 +331,7 @@ class TikTokIOConnection {
         cleanup();
 
         resolve({
-          roomId: roomId || uniqueId,
+          roomId: roomId || null,
           isConnected: true
         });
       };
@@ -412,12 +412,13 @@ class TikTokIOConnection {
           }
 
           if (!settled) {
-            doReject(
-              TikTokIOConnection.closeMessage(
+            doReject({
+              message: TikTokIOConnection.closeMessage(
                 event.code,
                 event.reason
-              )
-            );
+              ),
+              code: event.code
+            });
           } else {
             this.emitLocal('streamEnd', {
               action: 'STREAM_END'
@@ -880,6 +881,8 @@ class LiveReceiver {
     this.retryTimer = null;
 
     this.buffer = [];
+    this.bufferRoomId = null;
+    this._restoredShown = false;
 
     const self = this;
 
@@ -887,6 +890,16 @@ class LiveReceiver {
       .forEach(name => {
 
         this.connection.on(name, (data) => {
+
+          if (
+            data &&
+            data.common &&
+            data.common.roomId
+          ) {
+            self.setRoomId(
+              String(data.common.roomId)
+            );
+          }
 
           if (
             name === 'chat' ||
@@ -910,7 +923,10 @@ class LiveReceiver {
 
       self.emitLocal('streamEnd', data);
 
-      self.scheduleRetry();
+      self.scheduleRetry({
+        message: '配信は終了しました。次の配信を待っています',
+        code: 4005
+      });
     });
   }
 
@@ -1014,8 +1030,19 @@ class LiveReceiver {
         const parsed = JSON.parse(raw);
 
         if (Array.isArray(parsed)) {
+          // 旧形式（配信IDなし）= 過去配信の履歴。
+          // 次に接続した配信と一致確認できないため、
+          // 接続成功時に破棄する（bufferRoomId は null のまま）
           this.buffer =
             parsed.slice(-LiveReceiver.BUFFER_MAX);
+        } else if (
+          parsed &&
+          Array.isArray(parsed.items)
+        ) {
+          this.buffer =
+            parsed.items.slice(-LiveReceiver.BUFFER_MAX);
+          this.bufferRoomId =
+            parsed.roomId || null;
         }
       }
 
@@ -1037,12 +1064,20 @@ class LiveReceiver {
             window.localStorage.getItem(k)
           );
 
+          const items =
+            Array.isArray(parsed)
+              ? parsed
+              : (parsed && parsed.items);
+
           if (
-            Array.isArray(parsed) &&
-            parsed.length &&
+            Array.isArray(items) &&
+            items.length &&
             (
               !best ||
-              parsed.length > best.length
+              items.length >
+                (Array.isArray(best)
+                  ? best.length
+                  : best.items.length)
             )
           ) {
             best = parsed;
@@ -1055,7 +1090,15 @@ class LiveReceiver {
       if (best) {
 
         this.buffer =
-          best.slice(-LiveReceiver.BUFFER_MAX);
+          (Array.isArray(best)
+            ? best
+            : best.items || []
+          ).slice(-LiveReceiver.BUFFER_MAX);
+
+        this.bufferRoomId =
+          Array.isArray(best)
+            ? null
+            : (best.roomId || null);
 
         this.saveBuffer();
 
@@ -1074,13 +1117,44 @@ class LiveReceiver {
 
       window.localStorage.setItem(
         this.bufferKey(),
-        JSON.stringify(
-          this.buffer.slice(-LiveReceiver.BUFFER_MAX)
-        )
+        JSON.stringify({
+          roomId: this.bufferRoomId,
+          items: this.buffer.slice(
+            -LiveReceiver.BUFFER_MAX
+          )
+        })
       );
 
     } catch (e) {
       // 保存できなくても受信は続ける
+    }
+  }
+
+  // 接続した配信が保存済み履歴の配信と違う（または旧形式で
+  // 確認できない）場合は、過去配信の履歴を破棄して表示も消す
+  setRoomId(roomId) {
+
+    if (!roomId) {
+      return;
+    }
+
+    roomId = String(roomId);
+
+    if (this.bufferRoomId === roomId) {
+      this.roomId = roomId;
+      return;
+    }
+
+    const hadBuffer = this.buffer.length > 0;
+
+    this.buffer = [];
+    this.bufferRoomId = roomId;
+    this.roomId = roomId;
+    this._restoredShown = false;
+    this.saveBuffer();
+
+    if (hadBuffer) {
+      this.emitLocal('restoreClear', null);
     }
   }
 
@@ -1092,10 +1166,27 @@ class LiveReceiver {
 
     try {
 
+      // 表示に要る項目だけ保存する（common 等の大きな
+      // ペイロードを入れると容量上限で保存自体が失敗する）
+      const slim = {};
+
+      [
+        'user', 'userId', 'uniqueId', 'nickname',
+        'profilePictureUrl', 'comment', 'content',
+        'msgId', 'giftId', 'giftName',
+        'giftPictureUrl', 'diamondCount',
+        'repeatCount', 'giftType', 'repeatEnd',
+        'describe', 'groupId', 'displayType', 'label'
+      ].forEach(k => {
+        if (data[k] !== undefined) {
+          slim[k] = data[k];
+        }
+      });
+
       this.buffer.push({
         kind: kind,
         ts: Date.now(),
-        data: JSON.parse(JSON.stringify(data))
+        data: JSON.parse(JSON.stringify(slim))
       });
 
       if (this.buffer.length > LiveReceiver.BUFFER_MAX) {
@@ -1122,15 +1213,20 @@ class LiveReceiver {
       this.uniqueId = uniqueId;
       this.roomId = null;
       this.retryCount = 0;
+      this._restoredShown = false;
 
       this.loadBuffer();
+    }
 
-      if (this.buffer.length) {
-        this.emitLocal(
-          'restore',
-          this.buffer.slice()
-        );
-      }
+    if (
+      this.buffer.length &&
+      !this._restoredShown
+    ) {
+      this._restoredShown = true;
+      this.emitLocal(
+        'restore',
+        this.buffer.slice()
+      );
     }
 
     this.started = true;
@@ -1181,7 +1277,7 @@ class LiveReceiver {
       self.retryCount = 0;
 
       if (state && state.roomId) {
-        self.roomId = state.roomId;
+        self.setRoomId(state.roomId);
       }
 
       self.emitStatus(
@@ -1195,21 +1291,21 @@ class LiveReceiver {
           .catch(() => {});
       }
 
-    }).catch(errorMessage => {
+    }).catch(error => {
 
       self.connecting = false;
       self.connected = false;
 
-      self.emitStatus(
-        'error',
-        String(errorMessage)
-      );
+      const info =
+        error && typeof error === 'object'
+          ? error
+          : { message: String(error) };
 
-      self.scheduleRetry();
+      self.scheduleRetry(info);
     });
   }
 
-  scheduleRetry() {
+  scheduleRetry(info) {
 
     if (!this.started || this.retryTimer) {
       return;
@@ -1217,16 +1313,36 @@ class LiveReceiver {
 
     this.retryCount++;
 
-    const delay = Math.min(
-      LiveReceiver.RETRY_MAX_MS,
-      LiveReceiver.RETRY_BASE_MS *
-        Math.pow(2, Math.min(this.retryCount - 1, 5))
-    );
+    const code = info && info.code;
+
+    // オフライン・終了・権限系は短間隔で叩いても変わらない。
+    // 理由を表示したまま、ゆっくり配信開始を待つ
+    const slow =
+      code === 4404 ||
+      code === 4005 ||
+      code === 4401 ||
+      code === 4403 ||
+      code === 4429;
+
+    const delay = slow
+      ? 60000
+      : Math.min(
+          LiveReceiver.RETRY_MAX_MS,
+          LiveReceiver.RETRY_BASE_MS *
+            Math.pow(2, Math.min(this.retryCount - 1, 5))
+        );
+
+    const reason =
+      (info && info.message) ||
+      '切断されました';
 
     this.emitStatus(
       'reconnecting',
-      '切断されました。再接続します…',
-      { nextRetryMs: delay }
+      reason +
+        '（' +
+        Math.round(delay / 1000) +
+        '秒後に再確認）',
+      { nextRetryMs: delay, code: code }
     );
 
     const self = this;
