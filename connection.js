@@ -1473,6 +1473,29 @@ class LiveReceiver {
     // 繋ぎ直しは静かにやる（表示を再接続に変えない）
     this.attempt(this.everConnected);
   }
+
+  // 裏から戻った時用。接続が生きてるように見えても
+  // 実際は死んでいて、裏の間のコメントが来ないことがある。
+  // 繋ぎ直すと直近のコメントがまとめて送られてくる
+  forceReconnect() {
+
+    if (!this.started || this.connecting) {
+      return;
+    }
+
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+
+    this.connected = false;
+
+    if (this.connection.disconnect) {
+      this.connection.disconnect();
+    }
+
+    this.attempt(true);
+  }
 }
 
 LiveReceiver.BUFFER_MAX = 300;
