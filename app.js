@@ -4352,6 +4352,18 @@ receiver.on(
             return;
         }
 
+        // 繋ぎ直し時に直近コメントが再送されるので、
+        // 表示済みの分は重複として落とせるよう覚えておく
+        if (restoredKey) {
+            restoredCommentKeys.add(restoredKey);
+            if (restoredCommentKeys.size > 2000) {
+                const it = restoredCommentKeys.values();
+                for (let i = 0; i < 500; i++) {
+                    restoredCommentKeys.delete(it.next().value);
+                }
+            }
+        }
+
 
         /*
          * 本物のコメントで
@@ -4697,17 +4709,26 @@ function setupReceiverUi() {
     );
 
 
+    let hiddenAt = 0;
+
     document.addEventListener(
         'visibilitychange',
         () => {
 
-            if (
-                !document.hidden
-            ) {
-
-                receiver.poke();
-                flushHiddenSummary();
+            if (document.hidden) {
+                hiddenAt = Date.now();
+                return;
             }
+
+            // 数秒以上裏にいたら、接続が生きてるように
+            // 見えても繋ぎ直す（裏の間のコメントを取り直す）
+            if (hiddenAt && Date.now() - hiddenAt > 3000) {
+                receiver.forceReconnect();
+            } else {
+                receiver.poke();
+            }
+            hiddenAt = 0;
+            flushHiddenSummary();
         }
     );
 
