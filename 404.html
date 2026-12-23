@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>tt_comment</title>
+<script>
+// /tt_comment/r2csq や /tt_comment/@r2csq を ?username=r2csq に寄せる
+(function () {
+  var seg = location.pathname.split('/').filter(Boolean).pop() || '';
+  var id = decodeURIComponent(seg).replace(/^@/, '');
+  if (/^[A-Za-z0-9_.]+$/.test(id) && id !== 'tt_comment') {
+    var params = new URLSearchParams(location.search);
+    if (!params.get('username')) params.set('username', id);
+    location.replace('/tt_comment/?' + params.toString());
+  } else {
+    location.replace('/tt_comment/');
+  }
+})();
+</script>
+</head>
+<body></body>
+</html>
