@@ -808,3 +808,171 @@ main {
     background: #2a292f !important;
     box-shadow: 0 0 0 2px #2a292f;
 }
+/* ========================================
+   v20261223-5 テーマ刷新
+   黒 × ピンク × シアン、角丸大きめ
+======================================== */
+body {
+    background:
+        radial-gradient(120% 60% at 100% 0%, rgba(37, 244, 238, 0.10), transparent 55%),
+        radial-gradient(120% 60% at 0% 0%, rgba(254, 44, 85, 0.12), transparent 55%),
+        #0a0d12;
+    color: #f2f4f8;
+}
+.head {
+    background: transparent;
+    border-bottom: 0;
+    padding: 6px 10px 0;
+}
+.viewerMenuButton {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 12px;
+    color: #f2f4f8;
+}
+.inputFields {
+    background: transparent;
+    border-bottom: 0;
+    padding: 8px 10px 4px;
+}
+.inputRow { gap: 7px; }
+#uniqueIdInput {
+    height: 42px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 13px;
+    color: #ffffff;
+    font-size: 15px;
+    padding: 0 13px;
+}
+#uniqueIdInput::placeholder { color: #8b93a5; }
+#uniqueIdInput:focus { border-color: rgba(37, 244, 238, 0.65); }
+#copyUrlButton,
+#notifyButton {
+    flex-shrink: 0;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e8ecf4;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#connectButton {
+    height: 42px;
+    margin-top: 7px;
+    border-radius: 13px;
+    background: linear-gradient(92deg, #fe2c55, #ff5e3a);
+    color: #ffffff;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    box-shadow: 0 6px 18px rgba(254, 44, 85, 0.28);
+}
+.statusBar {
+    min-height: 0;
+    margin: 6px 10px 8px;
+    padding: 8px 11px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+}
+#statusDot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #f5b544;
+}
+#statusDot.on {
+    background: #2ee6a8;
+    box-shadow: 0 0 8px rgba(46, 230, 168, 0.8);
+}
+#statusDot.off { background: #fe2c55; }
+#stateText {
+    flex: 1;
+    min-width: 0;
+    color: #eef1f7;
+    font-size: 13px;
+    font-family: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#deviceIdText {
+    color: #6f7789;
+    font-size: 10px;
+}
+#roomStats {
+    flex-basis: 100%;
+    display: flex;
+    gap: 6px;
+    text-align: left;
+    white-space: nowrap;
+}
+.statChip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #aeb6c6;
+    font-size: 11px;
+}
+.statChip b { color: #ffffff; font-weight: 600; }
+.mainContent {
+    gap: 8px;
+    padding: 0 10px 10px;
+}
+.chatcontainer,
+.giftcontainer {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+}
+.containerheader {
+    background: rgba(13, 17, 24, 0.88);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    padding: 9px 12px;
+}
+.containerActionButton {
+    background: rgba(255, 255, 255, 0.09);
+    border-radius: 9px;
+    color: #e8ecf4;
+}
+#chatAutoScrollButton.autoScrollOff,
+#giftAudioButton.audioOff,
+#giftExpandButton.expanded {
+    background: rgba(254, 44, 85, 0.85);
+    color: #ffffff;
+}
+.chatcontainer > div {
+    padding: 6px 10px;
+    border-bottom: 0;
+    line-height: 1.45;
+}
+.miniprofilepicture {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 0 0 1.5px rgba(37, 244, 238, 0.35);
+}
+.usernamelink { color: #5ee7e2; }
+.giftcontainer > div {
+    margin: 6px 8px 2px;
+    padding: 7px 8px;
+    background: rgba(254, 44, 85, 0.08);
+    border: 1px solid rgba(254, 44, 85, 0.18);
+    border-radius: 12px;
+}
+.giftcontainer .giftDetail { color: #b9c0cf; }
+@media (max-width: 420px) {
+    .mainContent { gap: 8px; padding: 0 10px 10px; }
+    #copyUrlButton, #notifyButton { padding: 0 8px; font-size: 11px; }
+    #deviceIdText { display: none; }
+}
