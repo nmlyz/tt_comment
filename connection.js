@@ -1352,7 +1352,7 @@ class LiveReceiver {
 
       self.emitStatus(
         'connected',
-        '接続:  ' + (self.roomId || self.uniqueId)
+        '接続中 @' + self.uniqueId
       );
 
       if (self.roomId) {
