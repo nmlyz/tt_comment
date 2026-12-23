@@ -18,6 +18,7 @@ class TikTokIOConnection {
 
     this.handlers = {};
     this._generation = 0;
+    this.lastFrameAt = 0;
     this._sdkPromise = null;
   }
 
@@ -453,6 +454,8 @@ class TikTokIOConnection {
             return;
           }
 
+          this.lastFrameAt = Date.now();
+
           this.handleFrame(
             event.data,
             (roomId) => doResolve(roomId)
@@ -473,9 +476,16 @@ class TikTokIOConnection {
               ),
               code: event.code
             });
-          } else {
+          } else if (event.code === 4005) {
             this.emitLocal('streamEnd', {
               action: 'STREAM_END'
+            });
+          } else {
+            // 配信終了ではなく接続だけ切れた。
+            // 別アプリへ移って戻った時などに起きる
+            this.emitLocal('disconnected', {
+              code: event.code,
+              reason: event.reason || ''
             });
           }
         });
@@ -483,6 +493,13 @@ class TikTokIOConnection {
 
       start();
     });
+  }
+
+  isOpen() {
+    return !!(
+      this.socket &&
+      this.socket.readyState === WebSocket.OPEN
+    );
   }
 
   static closeMessage(code, reason) {
@@ -937,6 +954,7 @@ class LiveReceiver {
     this.buffer = [];
     this.bufferRoomId = null;
     this._restoredShown = false;
+    this.everConnected = false;
 
     const self = this;
 
@@ -981,6 +999,21 @@ class LiveReceiver {
         message: '配信は終了しました。次の配信を待っています',
         code: 4005
       });
+    });
+
+    this.connection.on('disconnected', (data) => {
+
+      self.connected = false;
+      self.connecting = false;
+
+      // すぐ繋ぎ直す。再接続表示は出さない
+      self.scheduleRetry(
+        {
+          message: '切断されました',
+          code: data && data.code
+        },
+        { quiet: true, delay: 800 }
+      );
     });
   }
 
@@ -1280,7 +1313,7 @@ class LiveReceiver {
     }
   }
 
-  attempt() {
+  attempt(quiet) {
 
     if (
       !this.started ||
@@ -1292,10 +1325,12 @@ class LiveReceiver {
 
     this.connecting = true;
 
-    this.emitStatus(
-      'connecting',
-      '接続中...'
-    );
+    if (!quiet) {
+      this.emitStatus(
+        'connecting',
+        '接続中...'
+      );
+    }
 
     const self = this;
 
@@ -1308,6 +1343,7 @@ class LiveReceiver {
 
       self.connecting = false;
       self.connected = true;
+      self.everConnected = true;
       self.retryCount = 0;
 
       if (state && state.roomId) {
@@ -1335,11 +1371,11 @@ class LiveReceiver {
           ? error
           : { message: String(error) };
 
-      self.scheduleRetry(info);
+      self.scheduleRetry(info, { quiet: !!quiet });
     });
   }
 
-  scheduleRetry(info) {
+  scheduleRetry(info, options) {
 
     if (!this.started || this.retryTimer) {
       return;
@@ -1358,7 +1394,9 @@ class LiveReceiver {
       code === 4403 ||
       code === 4429;
 
-    const delay = slow
+    const delay = (options && options.delay)
+      ? options.delay
+      : slow
       ? 60000
       : Math.min(
           LiveReceiver.RETRY_MAX_MS,
@@ -1370,14 +1408,24 @@ class LiveReceiver {
       (info && info.message) ||
       '切断されました';
 
-    this.emitStatus(
-      'reconnecting',
-      reason +
-        '（' +
-        Math.round(delay / 1000) +
-        '秒後に再確認）',
-      { nextRetryMs: delay, code: code }
-    );
+    // 短い切断の繋ぎ直しは表示を変えない。
+    // 何度も失敗した時と、オフライン等の理由がある時だけ出す
+    const quiet =
+      options &&
+      options.quiet &&
+      !slow &&
+      this.retryCount <= 4;
+
+    if (!quiet) {
+      this.emitStatus(
+        'reconnecting',
+        reason +
+          '（' +
+          Math.round(delay / 1000) +
+          '秒後に再確認）',
+        { nextRetryMs: delay, code: code }
+      );
+    }
 
     const self = this;
 
@@ -1385,7 +1433,7 @@ class LiveReceiver {
 
       self.retryTimer = null;
 
-      self.attempt();
+      self.attempt(!!(options && options.quiet));
 
     }, delay);
   }
@@ -1393,20 +1441,37 @@ class LiveReceiver {
   // 画面復帰・回線復帰時に即時再接続を試みる
   poke() {
 
-    if (
-      !this.started ||
-      this.connected ||
-      this.connecting
-    ) {
+    if (!this.started || this.connecting) {
       return;
     }
+
+    // 別アプリへ移ってすぐ戻っただけなら、接続が
+    // 生きていることがある。その場合は何もしない
+    if (
+      this.connection.isOpen &&
+      this.connection.isOpen()
+    ) {
+      this.connected = true;
+      if (this.retryTimer) {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+      }
+      return;
+    }
+
+    if (this.connected && !this.everConnected) {
+      return;
+    }
+
+    this.connected = false;
 
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
 
-    this.attempt();
+    // 繋ぎ直しは静かにやる（表示を再接続に変えない）
+    this.attempt(this.everConnected);
   }
 }
 
