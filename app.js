@@ -4533,9 +4533,15 @@ function setupReceiverUi() {
         'restoreClear',
         () => {
 
-            // 過去配信の履歴表示を消す
-            $('.chatcontainer').empty();
-            $('.giftcontainer').empty();
+            // 過去配信の履歴表示を消す（見出しは残す）
+            $('.chatcontainer')
+                .children()
+                .not('.containerheader')
+                .remove();
+            $('.giftcontainer')
+                .children()
+                .not('.containerheader')
+                .remove();
             restoredCommentKeys.clear();
         }
     );
