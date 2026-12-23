@@ -43,6 +43,7 @@ async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
             swRegistration = await navigator.serviceWorker.register('./sw.js');
+            if (swRegistration.update) swRegistration.update();
         } catch (e) {}
     }
     updateNotifyButton();
@@ -61,17 +62,41 @@ async function setupNotifyButton() {
             window.localStorage.setItem('ttc_notify', perm === 'granted' ? '1' : '0');
         } catch (e) {}
         updateNotifyButton();
+        if (perm === 'granted') {
+            // 届くかその場で分かるようテスト通知を出す
+            try {
+                if (swRegistration && swRegistration.showNotification) {
+                    await swRegistration.showNotification('通知ON', {
+                        body: '裏にいる間に来たコメントを通知します',
+                        tag: 'tt_comment'
+                    });
+                } else {
+                    new Notification('通知ON', {
+                        body: '裏にいる間に来たコメントを通知します'
+                    });
+                }
+            } catch (e) {
+                alert('通知の送信に失敗しました: ' + e.message);
+            }
+        }
     });
 }
+
+let lastHiddenNotifyAt = 0;
 
 function queueHiddenComment(msg, comment) {
     hiddenComments.push({
         name: (msg && (msg.nickname || msg.uniqueId)) || '',
         comment: comment || ''
     });
-    if (hiddenNotifyTimer) return;
-    // まとめて1回だけ通知する（連投で鳴り続けないように）
-    hiddenNotifyTimer = setTimeout(flushHiddenNotification, 3000);
+    // 裏ではすぐ止められるので、待たずに即通知する。
+    // 連投時は15秒に1回まで
+    const wait = 15000 - (Date.now() - lastHiddenNotifyAt);
+    if (wait <= 0) {
+        flushHiddenNotification();
+    } else if (!hiddenNotifyTimer) {
+        hiddenNotifyTimer = setTimeout(flushHiddenNotification, wait);
+    }
 }
 
 async function flushHiddenNotification() {
@@ -79,6 +104,7 @@ async function flushHiddenNotification() {
     if (!hiddenComments.length || !document.hidden) return;
     if (!notifyEnabled()) return;
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    lastHiddenNotifyAt = Date.now();
     const n = hiddenComments.length;
     const last = hiddenComments[n - 1];
     const title = n > 1 ? ('コメント ' + n + '件') : '新しいコメント';
