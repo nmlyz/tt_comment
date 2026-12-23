@@ -12,6 +12,103 @@ let receiver = new LiveReceiver(connection);
 const restoredCommentKeys =
     new Set();
 
+/* 裏にいる間に来たコメント（通知・戻った時のまとめ用） */
+let hiddenComments = [];
+let hiddenNotifyTimer = null;
+let swRegistration = null;
+
+function notifyEnabled() {
+    try {
+        return window.localStorage.getItem('ttc_notify') === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
+function updateNotifyButton() {
+    const btn = $('#notifyButton');
+    if (!btn.length) return;
+    if (!('Notification' in window)) {
+        btn.text('通知（要ホーム画面追加）');
+    } else if (Notification.permission === 'granted' && notifyEnabled()) {
+        btn.text('通知ON');
+    } else if (Notification.permission === 'denied') {
+        btn.text('通知は許可されてません');
+    } else {
+        btn.text('通知OFF');
+    }
+}
+
+async function setupNotifyButton() {
+    if ('serviceWorker' in navigator) {
+        try {
+            swRegistration = await navigator.serviceWorker.register('./sw.js');
+        } catch (e) {}
+    }
+    updateNotifyButton();
+    $('#notifyButton').click(async function () {
+        if (!('Notification' in window)) {
+            alert('iPhoneでは、Safariの共有ボタンから「ホーム画面に追加」して、そのアイコンから開くと通知が使えます。');
+            return;
+        }
+        if (notifyEnabled() && Notification.permission === 'granted') {
+            try { window.localStorage.setItem('ttc_notify', '0'); } catch (e) {}
+            updateNotifyButton();
+            return;
+        }
+        const perm = await Notification.requestPermission();
+        try {
+            window.localStorage.setItem('ttc_notify', perm === 'granted' ? '1' : '0');
+        } catch (e) {}
+        updateNotifyButton();
+    });
+}
+
+function queueHiddenComment(msg, comment) {
+    hiddenComments.push({
+        name: (msg && (msg.nickname || msg.uniqueId)) || '',
+        comment: comment || ''
+    });
+    if (hiddenNotifyTimer) return;
+    // まとめて1回だけ通知する（連投で鳴り続けないように）
+    hiddenNotifyTimer = setTimeout(flushHiddenNotification, 3000);
+}
+
+async function flushHiddenNotification() {
+    hiddenNotifyTimer = null;
+    if (!hiddenComments.length || !document.hidden) return;
+    if (!notifyEnabled()) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const n = hiddenComments.length;
+    const last = hiddenComments[n - 1];
+    const title = n > 1 ? ('コメント ' + n + '件') : '新しいコメント';
+    const body = (last.name ? last.name + ': ' : '') + last.comment;
+    try {
+        if (swRegistration && swRegistration.showNotification) {
+            await swRegistration.showNotification(title, {
+                body: body, tag: 'tt_comment', renotify: true
+            });
+        } else {
+            new Notification(title, { body: body, tag: 'tt_comment' });
+        }
+    } catch (e) {}
+}
+
+function flushHiddenSummary() {
+    if (hiddenNotifyTimer) {
+        clearTimeout(hiddenNotifyTimer);
+        hiddenNotifyTimer = null;
+    }
+    if (!hiddenComments.length) return;
+    const n = hiddenComments.length;
+    hiddenComments = [];
+    addChatItem(
+        '#ff9800',
+        {},
+        '離れてる間にコメントが' + n + '件来ました（上の分）'
+    );
+}
+
 /* 映像プレイヤーの後片付け */
 let liveVideoCleanup =
     null;
@@ -2119,6 +2216,8 @@ $(document).ready(
         $('#copyUrlButton').click(
             copyQueryUrl
         );
+
+        setupNotifyButton();
 
 
         $('#viewerMenuButton').click(
@@ -4242,6 +4341,10 @@ receiver.on(
             '';
 
 
+        if (document.hidden) {
+            queueHiddenComment(msg, comment);
+        }
+
         addChatItem(
             '',
             msg,
@@ -4567,6 +4670,7 @@ function setupReceiverUi() {
             ) {
 
                 receiver.poke();
+                flushHiddenSummary();
             }
         }
     );
@@ -4577,6 +4681,7 @@ function setupReceiverUi() {
         () => {
 
             receiver.poke();
+            flushHiddenSummary();
         }
     );
 
