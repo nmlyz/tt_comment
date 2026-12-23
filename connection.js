@@ -1071,6 +1071,16 @@ class LiveReceiver {
   loadBuffer() {
 
     this.buffer = [];
+    this.bufferRoomId = null;
+
+    // 旧キー（端末ID付き）に残った履歴は引き継がない。
+    // どの配信のものか今の配信と照合できない分が
+    // 復元される原因になるため、その場で消す
+    this.legacyBufferKeys().forEach(k => {
+      try {
+        window.localStorage.removeItem(k);
+      } catch (e) {}
+    });
 
     try {
 
@@ -1083,85 +1093,52 @@ class LiveReceiver {
 
         const parsed = JSON.parse(raw);
 
-        if (Array.isArray(parsed)) {
-          // 旧形式（配信IDなし）= 過去配信の履歴。
-          // 次に接続した配信と一致確認できないため、
-          // 接続成功時に破棄する（bufferRoomId は null のまま）
-          this.buffer =
-            parsed.slice(-LiveReceiver.BUFFER_MAX);
-        } else if (
+        if (
           parsed &&
+          !Array.isArray(parsed) &&
+          parsed.roomId &&
           Array.isArray(parsed.items)
         ) {
+          // 配信ID付きの分だけ保持する。画面に出すのは
+          // 接続した今の配信IDと一致した時だけ（maybeRestore）
           this.buffer =
             parsed.items.slice(-LiveReceiver.BUFFER_MAX);
           this.bufferRoomId =
-            parsed.roomId || null;
+            String(parsed.roomId);
+        } else {
+          // 旧形式（配信IDなし）は過去配信の履歴で、
+          // 今の配信のものか確認できないため破棄する
+          this.buffer = [];
+          this.bufferRoomId = null;
+          try {
+            window.localStorage.removeItem(
+              this.bufferKey()
+            );
+          } catch (e) {}
         }
       }
 
     } catch (e) {
       this.buffer = [];
+      this.bufferRoomId = null;
     }
+  }
 
-    if (!this.buffer.length) {
+  // 保存済み履歴は、今接続している配信と配信IDが
+  // 一致した時だけ画面に出す。一致が分かるまでは出さない
+  maybeRestore() {
 
-      // 旧形式（端末ID付き）キーに残っている履歴を引き継ぐ
-      let best = null;
-      let bestKey = null;
-
-      this.legacyBufferKeys().forEach(k => {
-
-        try {
-
-          const parsed = JSON.parse(
-            window.localStorage.getItem(k)
-          );
-
-          const items =
-            Array.isArray(parsed)
-              ? parsed
-              : (parsed && parsed.items);
-
-          if (
-            Array.isArray(items) &&
-            items.length &&
-            (
-              !best ||
-              items.length >
-                (Array.isArray(best)
-                  ? best.length
-                  : best.items.length)
-            )
-          ) {
-            best = parsed;
-            bestKey = k;
-          }
-
-        } catch (e) {}
-      });
-
-      if (best) {
-
-        this.buffer =
-          (Array.isArray(best)
-            ? best
-            : best.items || []
-          ).slice(-LiveReceiver.BUFFER_MAX);
-
-        this.bufferRoomId =
-          Array.isArray(best)
-            ? null
-            : (best.roomId || null);
-
-        this.saveBuffer();
-
-        try {
-          window.localStorage.removeItem(
-            bestKey
-          );
-        } catch (e) {}
-      }
+    if (
+      this.roomId &&
+      this.bufferRoomId === this.roomId &&
+      this.buffer.length &&
+      !this._restoredShown
+    ) {
+      this._restoredShown = true;
+      this.emitLocal(
+        'restore',
+        this.buffer.slice()
+      );
     }
   }
 
@@ -1196,10 +1173,13 @@ class LiveReceiver {
 
     if (this.bufferRoomId === roomId) {
       this.roomId = roomId;
+      this.maybeRestore();
       return;
     }
 
     const hadBuffer = this.buffer.length > 0;
+    const hadShown =
+      this._restoredShown || !!this.roomId;
 
     this.buffer = [];
     this.bufferRoomId = roomId;
@@ -1207,14 +1187,21 @@ class LiveReceiver {
     this._restoredShown = false;
     this.saveBuffer();
 
-    if (hadBuffer) {
+    if (hadBuffer || hadShown) {
       this.emitLocal('restoreClear', null);
     }
   }
 
   pushBuffer(kind, data) {
 
-    if (!this.started || !data) {
+    // 今の配信IDが確定していない間は保存しない。
+    // 過去配信の履歴に今のコメントが混ざるのを防ぐ
+    if (
+      !this.started ||
+      !data ||
+      !this.roomId ||
+      this.bufferRoomId !== this.roomId
+    ) {
       return;
     }
 
@@ -1272,16 +1259,9 @@ class LiveReceiver {
       this.loadBuffer();
     }
 
-    if (
-      this.buffer.length &&
-      !this._restoredShown
-    ) {
-      this._restoredShown = true;
-      this.emitLocal(
-        'restore',
-        this.buffer.slice()
-      );
-    }
+    // ここでは履歴を出さない。今の配信IDが分かり、
+    // 保存済み履歴と一致した時だけ maybeRestore が出す
+    this.maybeRestore();
 
     this.started = true;
 
