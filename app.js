@@ -2635,13 +2635,13 @@ function sanitize(text) {
 function updateRoomStats() {
 
     $('#roomStats').html(
-        '視聴者数: <b>' +
+        '<span class="statChip">視聴 <b>' +
         viewerCount.toLocaleString() +
-        '</b>　いいね: <b>' +
+        '</b></span><span class="statChip">いいね <b>' +
         likeCount.toLocaleString() +
-        '</b>　ダイヤ: <b>' +
+        '</b></span><span class="statChip">ダイヤ <b>' +
         diamondsCount.toLocaleString() +
-        '</b>'
+        '</b></span>'
     );
 
 
@@ -4617,6 +4617,16 @@ function setupReceiverUi() {
             $('#stateText').text(
                 text
             );
+
+            $('#statusDot')
+                .removeClass('on wait off')
+                .addClass(
+                    status.state === 'connected'
+                        ? 'on'
+                        : status.state === 'reconnecting'
+                            ? 'off'
+                            : 'wait'
+                );
         }
     );
 
