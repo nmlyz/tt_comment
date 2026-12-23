@@ -384,8 +384,30 @@ function loadUrlSettings() {
             window.location.search
         );
 
-    const username =
-        params.get('username');
+    // ID指定はどれでも可:
+    // ?username=r2csq / ?id=r2csq / ?r2csq / /tt_comment/r2csq / /tt_comment/@r2csq
+    let username =
+        params.get('username') ||
+        params.get('id');
+
+    if (!username) {
+        for (const [key, value] of params.entries()) {
+            if (!value && /^[A-Za-z0-9_.]+$/.test(key)) {
+                username = key;
+                break;
+            }
+        }
+    }
+
+    if (!username) {
+        const seg = window.location.pathname
+            .split('/')
+            .filter(Boolean)
+            .pop() || '';
+        if (seg && seg !== 'tt_comment' && seg !== 'index.html') {
+            username = decodeURIComponent(seg);
+        }
+    }
 
     if (username) {
 
@@ -399,7 +421,9 @@ function loadUrlSettings() {
         (value, key) => {
 
             if (
-                key !== 'username'
+                key !== 'username' &&
+                key !== 'id' &&
+                value !== ''
             ) {
 
                 window.settings[key] =
