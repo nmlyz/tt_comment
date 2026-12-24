@@ -161,6 +161,47 @@ function setupTtsButton() {
     });
 }
 
+
+let sampleAudio = null;
+function playSample(url, volume, seconds) {
+    try {
+        if (sampleAudio) { sampleAudio.pause(); sampleAudio = null; }
+        sampleAudio = new Audio(url);
+        sampleAudio.volume = Math.min(1, volume);
+        sampleAudio.play();
+        setTimeout(() => {
+            if (sampleAudio) { sampleAudio.pause(); sampleAudio = null; }
+        }, (seconds || 3) * 1000);
+    } catch (e) {}
+}
+function setupVolumeSettings() {
+    const bgm = document.getElementById('bgmVolume');
+    const se = document.getElementById('seVolume');
+    if (!bgm || !se) return;
+    bgm.value = bgmVolumePct;
+    se.value = seVolumePct;
+    document.getElementById('bgmVolumeVal').textContent = bgmVolumePct + '%';
+    document.getElementById('seVolumeVal').textContent = seVolumePct + '%';
+    bgm.addEventListener('input', () => {
+        bgmVolumePct = Number(bgm.value);
+        document.getElementById('bgmVolumeVal').textContent = bgmVolumePct + '%';
+        try { window.localStorage.setItem('ttc_bgm_volume', String(bgmVolumePct)); } catch (e) {}
+        if (bgmAudio) bgmAudio.volume = getBgmVolume();
+    });
+    bgm.addEventListener('change', () => playSample(BGM_AUDIO_URL, getBgmVolume(), 3));
+    se.addEventListener('input', () => {
+        seVolumePct = Number(se.value);
+        document.getElementById('seVolumeVal').textContent = seVolumePct + '%';
+        try { window.localStorage.setItem('ttc_se_volume', String(seVolumePct)); } catch (e) {}
+        if (giftMasterGain) giftMasterGain.gain.value = getSeVolume();
+    });
+    se.addEventListener('change', () => playSample(NORMAL_GIFT_AUDIO_URL, getSeVolume(), 3));
+    document.getElementById('bgmSample').addEventListener('click',
+        () => playSample(BGM_AUDIO_URL, getBgmVolume(), 3));
+    document.getElementById('seSample').addEventListener('click',
+        () => playSample(NORMAL_GIFT_AUDIO_URL, getSeVolume(), 3));
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -386,8 +427,16 @@ let persistentResumeInstalled =
 const BGM_AUDIO_URL =
     './bgm.mp3';
 
-const BGM_VOLUME =
-    0.05;
+let bgmVolumePct = 17;
+let seVolumePct = 100;
+try {
+    const savedBgm = window.localStorage.getItem('ttc_bgm_volume');
+    if (savedBgm !== null) bgmVolumePct = Number(savedBgm);
+    const savedSe = window.localStorage.getItem('ttc_se_volume');
+    if (savedSe !== null) seVolumePct = Number(savedSe);
+} catch (e) {}
+function getBgmVolume() { return (bgmVolumePct / 100) * 0.3; }
+function getSeVolume() { return seVolumePct / 100; }
 
 let bgmEnabled =
     false;
@@ -695,7 +744,7 @@ function createGiftAudioContext() {
             giftAudioContext.createGain();
 
         giftMasterGain.gain.value =
-            1.0;
+            getSeVolume();
 
         try {
 
@@ -1902,7 +1951,7 @@ function createBgmAudio() {
         true;
 
     bgmAudio.volume =
-        BGM_VOLUME;
+        getBgmVolume();
 
     bgmAudio.defaultPlaybackRate =
         BGM_PLAYBACK_RATE;
@@ -1942,7 +1991,7 @@ async function startBgm() {
 
 
         audio.volume =
-            BGM_VOLUME;
+            getBgmVolume();
 
 
         if (
@@ -2433,6 +2482,7 @@ $(document).ready(
 
         setupNotifyButton();
         setupTtsButton();
+        setupVolumeSettings();
 
 
         $('#viewerMenuButton').click(
