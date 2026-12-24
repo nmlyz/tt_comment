@@ -313,8 +313,26 @@ function setupGiftRankButton() {
     if (!btn) return;
     btn.addEventListener('click', () => {
         openViewerMenu();
+        const sec = document.getElementById('settingsSection');
+        if (sec) sec.style.display = 'block';
+        const arrow = document.getElementById('settingsArrow');
+        if (arrow) arrow.textContent = '⌄';
         renderGiftRank();
         refreshUsage();
+    });
+}
+
+
+function setupSettingsToggle() {
+    const btn = document.getElementById('settingsToggle');
+    const sec = document.getElementById('settingsSection');
+    const arrow = document.getElementById('settingsArrow');
+    if (!btn || !sec) return;
+    btn.addEventListener('click', () => {
+        const open = sec.style.display !== 'none';
+        sec.style.display = open ? 'none' : 'block';
+        arrow.textContent = open ? '›' : '⌄';
+        if (!open) { renderGiftRank(); refreshUsage(); }
     });
 }
 
@@ -2601,6 +2619,7 @@ $(document).ready(
         setupVolumeSettings();
         setupSettingsFile();
         setupGiftRankButton();
+        setupSettingsToggle();
 
 
         $('#viewerMenuButton').click(
@@ -4431,7 +4450,7 @@ function updateViewerList() {
     list.empty();
 
 
-    viewers.forEach(
+    viewers.slice(0, 20).forEach(
         viewer => {
 
             const item =
