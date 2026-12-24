@@ -114,10 +114,16 @@ async function refreshUsage() {
     try {
         const resp = await fetch(PUSH_WORKER_URL + '/usage');
         const u = await resp.json();
+        const bar = (n, max) =>
+            '<div class="usageBar"><div style="width:' +
+            Math.min(100, (n / max) * 100) + '%"></div></div>';
         el.innerHTML =
-            '見張りの接続: <b>' + (u.connects || 0) + ' / 1500回</b><br>' +
-            'この端末の接続: <b>' + local + '回</b>（上の1500回を共有）<br>' +
-            '通知送信: <b>' + (u.pushes || 0) + ' / 100000回</b>';
+            '接続 <b>' + ((u.connects || 0) + local) + ' / 1500回・1日</b>' +
+            bar((u.connects || 0) + local, 1500) +
+            '<span class="usageSub">見張り ' + (u.connects || 0) +
+            '回 ＋ この端末 ' + local + '回</span><br>' +
+            '通知 <b>' + (u.pushes || 0) + ' / 100000回・1日</b>' +
+            bar(u.pushes || 0, 100000);
     } catch (e) {
         el.textContent = '取得できませんでした';
     }
