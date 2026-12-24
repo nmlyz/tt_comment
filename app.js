@@ -2529,6 +2529,18 @@ $(document).ready(
 
         loadUrlSettings();
 
+        const menuBtn = document.getElementById('viewerMenuButton');
+        if (menuBtn) {
+            menuBtn.addEventListener('click', () => {
+                openViewerMenu();
+                refreshUsage();
+            });
+        }
+        const menuClose = document.getElementById('viewerMenuClose');
+        if (menuClose) menuClose.addEventListener('click', closeViewerMenu);
+        const menuOverlay = document.getElementById('viewerMenuOverlay');
+        if (menuOverlay) menuOverlay.addEventListener('click', closeViewerMenu);
+
         if (!window.settings.username) {
             try {
                 window.settings.username =
