@@ -2581,6 +2581,10 @@ $(document).ready(
         if (menuClose) menuClose.addEventListener('click', closeViewerMenu);
         const menuOverlay = document.getElementById('viewerMenuOverlay');
         if (menuOverlay) menuOverlay.addEventListener('click', closeViewerMenu);
+        try { setupSettingsToggle(); } catch (e) { console.error(e); }
+        try { setupLinkPage(); } catch (e) { console.error(e); }
+        try { setupVolumeSettings(); } catch (e) { console.error(e); }
+        try { setupSettingsFile(); } catch (e) { console.error(e); }
 
         if (!window.settings.username) {
             try {
