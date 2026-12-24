@@ -355,6 +355,13 @@ const displayedGiftKeys =
 let chatAutoScrollEnabled =
     true;
 
+let giftAutoScrollEnabled =
+    true;
+
+/* 裏にいた時間帯（その間のコメントに枠を付ける） */
+let bgHiddenFrom = 0;
+let bgHiddenTo = 0;
+
 
 /* =========================================================
    GIFT EXPAND
@@ -2125,6 +2132,39 @@ function updateChatAutoScrollButton() {
 }
 
 
+function setupGiftAutoScrollButton() {
+    const button = $('#giftAutoScrollButton');
+    if (!button.length) return;
+    button.off('click');
+    button.on('click', function () {
+        giftAutoScrollEnabled = !giftAutoScrollEnabled;
+        updateGiftAutoScrollButton();
+        if (giftAutoScrollEnabled) scrollGiftToBottom();
+    });
+    updateGiftAutoScrollButton();
+}
+
+function updateGiftAutoScrollButton() {
+    const button = $('#giftAutoScrollButton');
+    if (!button.length) return;
+    if (giftAutoScrollEnabled) {
+        button.text('↓');
+        button.attr('title', '自動スクロールをオフ');
+        button.removeClass('autoScrollOff');
+    } else {
+        button.text('⏸');
+        button.attr('title', '自動スクロールをオン');
+        button.addClass('autoScrollOff');
+    }
+}
+
+function scrollGiftToBottom() {
+    const container = $('.giftcontainer');
+    if (!container.length) return;
+    container.stop();
+    container.animate({ scrollTop: container[0].scrollHeight }, 400);
+}
+
 function scrollChatToBottom() {
 
     const container =
@@ -2270,6 +2310,7 @@ $(document).ready(
         setupBgmButton();
 
         setupChatAutoScrollButton();
+        setupGiftAutoScrollButton();
 
         setupGiftExpandButton();
 
@@ -4003,6 +4044,7 @@ function addChatItem(
                 ? 'temporary'
                 : 'static'
         ) +
+        (data.__bg ? ' bgComment' : '') +
         '">' +
 
             profileImageHtml +
@@ -4040,18 +4082,9 @@ function addChatItem(
             scrollChatToBottom();
         }
 
-    } else {
+    } else if (giftAutoScrollEnabled) {
 
-        container.stop();
-
-        container.animate(
-            {
-                scrollTop:
-                    container[0]
-                        .scrollHeight
-            },
-            400
-        );
+        scrollGiftToBottom();
     }
 }
 
@@ -4468,6 +4501,13 @@ receiver.on(
 
         if (document.hidden) {
             queueHiddenComment(msg, comment);
+            msg.__bg = true;
+        } else {
+            const ct = msg.common && msg.common.createTime
+                ? Number(msg.common.createTime) : 0;
+            if (ct && bgHiddenFrom && ct >= bgHiddenFrom && ct <= bgHiddenTo) {
+                msg.__bg = true;
+            }
         }
 
         addChatItem(
@@ -4804,8 +4844,15 @@ function setupReceiverUi() {
 
             if (document.hidden) {
                 hiddenAt = Date.now();
+                bgHiddenFrom = hiddenAt;
+                bgHiddenTo = 0;
                 return;
             }
+            bgHiddenTo = Date.now();
+            setTimeout(() => {
+                document.querySelectorAll('.bgComment')
+                    .forEach(el => el.classList.remove('bgComment'));
+            }, 10000);
 
             // 数秒以上裏にいたら、接続が生きてるように
             // 見えても繋ぎ直す（裏の間のコメントを取り直す）
