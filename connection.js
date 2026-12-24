@@ -1381,9 +1381,19 @@ class LiveReceiver {
       return;
     }
 
-    this.retryCount++;
-
     const code = info && info.code;
+
+    // 配信していない・配信終了は再接続しない
+    if (code === 4404 || code === 4005) {
+      this.emitStatus(
+        'offline',
+        (info && info.message) || '配信していません',
+        { code: code }
+      );
+      return;
+    }
+
+    this.retryCount++;
 
     // オフライン・終了・権限系は短間隔で叩いても変わらない。
     // 理由を表示したまま、ゆっくり配信開始を待つ
