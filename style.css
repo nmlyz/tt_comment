@@ -1132,3 +1132,13 @@ body {
     box-shadow: 0 8px 22px rgba(254,44,85,.32);
 }
 .miniprofilepicture { box-shadow: 0 0 0 1.5px rgba(37,244,238,.5); }
+
+
+.volRow { display:flex; align-items:center; gap:8px; margin:8px 0; }
+.volRow span:first-child { width:36px; font-weight:700; }
+.volRow input[type=range] { flex:1; accent-color:#25f4ee; }
+.volRow button {
+    background:rgba(255,255,255,.08); color:#e8ecf4;
+    border:1px solid rgba(255,255,255,.16); border-radius:10px;
+    padding:5px 10px; font-size:12px;
+}
