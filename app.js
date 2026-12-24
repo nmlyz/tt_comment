@@ -2585,6 +2585,9 @@ $(document).ready(
         try { setupLinkPage(); } catch (e) { console.error(e); }
         try { setupVolumeSettings(); } catch (e) { console.error(e); }
         try { setupSettingsFile(); } catch (e) { console.error(e); }
+        if (window.settings.username) {
+            setTimeout(() => { try { connect(); } catch (e) {} }, 300);
+        }
 
         if (!window.settings.username) {
             try {
