@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="favicon.ico">
-    <link rel="stylesheet" href="style.css?v=20261224-31">
+    <link rel="stylesheet" href="style.css?v=20261224-32">
 
     <script
         src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"
@@ -40,8 +40,8 @@
         referrerpolicy="no-referrer"
     ></script>
 
-    <script src="connection.js?v=20261224-31"></script>
-    <script src="app.js?v=20261224-31"></script>
+    <script src="connection.js?v=20261224-32"></script>
+    <script src="app.js?v=20261224-32"></script>
 </head>
 
 <body>
@@ -86,19 +86,25 @@
         <div class="usageBox">
             <div class="usageTitle">TikTok連携</div>
             <div id="linkStatus">状態：未連携</div>
-            <div style="font-size:12px;color:#8fa3ba;line-height:1.7;margin:6px 0;">
-                制限付き配信を見るための連携。PCのChromeで tiktok.com にログインし、
-                Cookieの sessionid と tt-target-idc をここに貼ってください。
-                値はこの端末の中だけに保存されます。
+            <div style="font-size:13px;color:#aebdd2;line-height:1.8;margin:6px 0;">
+                制限付き配信を見るための連携です。<br>
+                ① 下の「連携コードをコピー」を押す<br>
+                ② Safariでブックマークを1つ作って、アドレス欄に貼り替える<br>
+                ③ tiktok.com でログインした状態で、そのブックマークを開く<br>
+                それだけで連携完了します。
             </div>
-            <input id="linkSessionId" type="password" placeholder="sessionid"
-                style="width:100%;margin:6px 0;background:rgba(255,255,255,.06);color:#e8ecf4;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px;">
-            <input id="linkTargetIdc" type="text" placeholder="tt-target-idc（例: useast2a）"
-                style="width:100%;margin:6px 0;background:rgba(255,255,255,.06);color:#e8ecf4;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px;">
             <div class="volRow">
-                <button id="linkSave" type="button">連携する</button>
+                <button id="linkBookmarklet" type="button">連携コードをコピー</button>
                 <button id="linkClear" type="button">連携を解除</button>
             </div>
+            <details style="margin-top:10px;">
+                <summary style="font-size:13px;color:#8fa3ba;">うまくいかない時（手で貼る）</summary>
+                <input id="linkSessionId" type="password" placeholder="sessionid"
+                    style="width:100%;margin:6px 0;background:rgba(255,255,255,.06);color:#e8ecf4;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px;">
+                <input id="linkTargetIdc" type="text" placeholder="tt-target-idc（例: useast2a）"
+                    style="width:100%;margin:6px 0;background:rgba(255,255,255,.06);color:#e8ecf4;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px;">
+                <button id="linkSave" type="button">連携する</button>
+            </details>
             <div id="linkMsg"></div>
         </div>
 
