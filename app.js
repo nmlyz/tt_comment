@@ -69,10 +69,21 @@ async function registerPush() {
         }
         const target = normalizeUniqueId(
             window.settings.username || $('#uniqueIdInput').val() || '');
+        let deviceId = null;
+        try {
+            deviceId = window.localStorage.getItem('ttc_device_id');
+            if (!deviceId) {
+                deviceId = 'd' + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 10);
+                window.localStorage.setItem('ttc_device_id', deviceId);
+            }
+        } catch (e) {}
         await fetch(PUSH_WORKER_URL + '/subscribe', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sub: sub.toJSON(), target: target || null })
+            body: JSON.stringify({
+                sub: sub.toJSON(), target: target || null, deviceId
+            })
         });
     } catch (e) {}
 }
@@ -145,12 +156,8 @@ function queueHiddenComment(msg, comment) {
     });
     // 裏ではすぐ止められるので、待たずに即通知する。
     // 連投時は15秒に1回まで
-    const wait = 15000 - (Date.now() - lastHiddenNotifyAt);
-    if (wait <= 0) {
-        flushHiddenNotification();
-    } else if (!hiddenNotifyTimer) {
-        hiddenNotifyTimer = setTimeout(flushHiddenNotification, wait);
-    }
+    // 通知はサーバー側プッシュに任せる（二重防止）。
+    // ここでは戻った時のまとめ表示用に数えるだけ
 }
 
 async function flushHiddenNotification() {
