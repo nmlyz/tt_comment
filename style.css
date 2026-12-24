@@ -1078,3 +1078,57 @@ body {
     backdrop-filter: blur(20px);
     border-right: 1px solid rgba(255,255,255,.10);
 }
+
+/* ===== v20261224-8 high-tech, light ===== */
+body {
+    background:
+        linear-gradient(rgba(120,200,255,.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120,200,255,.045) 1px, transparent 1px),
+        radial-gradient(700px 420px at 90% -10%, rgba(37,244,238,.10), transparent 60%),
+        radial-gradient(640px 420px at -10% 0%, rgba(254,44,85,.12), transparent 55%),
+        #080a10;
+    background-size: 28px 28px, 28px 28px, auto, auto, auto;
+}
+.chatcontainer, .giftcontainer, .statusBar {
+    backdrop-filter: none;
+    border: 1px solid rgba(140,220,255,.16);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 14px 32px rgba(0,0,0,.32);
+    position: relative;
+}
+.containerheader {
+    font-size: 13px;
+    letter-spacing: .22em;
+    color: #a9c6de;
+}
+.containerheader::before {
+    content: "";
+    display: inline-block;
+    width: 6px; height: 6px;
+    margin-right: 8px;
+    background: #25f4ee;
+    box-shadow: 0 0 8px rgba(37,244,238,.9);
+    vertical-align: 2px;
+}
+#statusDot {
+    box-shadow: 0 0 10px currentColor;
+    animation: dotPulse 2.2s ease-in-out infinite;
+}
+@keyframes dotPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+.statChip, .statusBar .chip {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    border: 1px solid rgba(140,220,255,.20);
+    background: rgba(20,32,48,.55);
+}
+#uniqueIdInput {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    caret-color: #25f4ee;
+}
+#uniqueIdInput:focus {
+    outline: none;
+    border-color: rgba(37,244,238,.65);
+    box-shadow: 0 0 0 3px rgba(37,244,238,.14);
+}
+#connectButton {
+    box-shadow: 0 8px 22px rgba(254,44,85,.32);
+}
+.miniprofilepicture { box-shadow: 0 0 0 1.5px rgba(37,244,238,.5); }
