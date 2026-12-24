@@ -2599,6 +2599,12 @@ $(document).ready(
         );
 
 
+        if (!window.settings.username) {
+            try {
+                window.settings.username =
+                    window.localStorage.getItem('ttc_last_id') || '';
+            } catch (e) {}
+        }
         if (
             window.settings.username
         ) {
@@ -2645,6 +2651,9 @@ function connect() {
     window.settings.username =
         uniqueId;
 
+    try {
+        window.localStorage.setItem('ttc_last_id', uniqueId);
+    } catch (e) {}
 
     $('#uniqueIdInput').val(
         uniqueId
