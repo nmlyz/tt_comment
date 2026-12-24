@@ -1292,9 +1292,12 @@ class LiveReceiver {
       this.loadBuffer();
     }
 
-    // ここでは履歴を出さない。今の配信IDが分かり、
-    // 保存済み履歴と一致した時だけ maybeRestore が出す
-    this.maybeRestore();
+    // 保存済み履歴は開いた時点で出す。
+    // 別配信だと分かったら setRoomId が表示ごと消す
+    if (this.buffer.length && !this._restoredShown) {
+      this._restoredShown = true;
+      this.emitLocal('restore', this.buffer.slice());
+    }
 
     this.started = true;
 
