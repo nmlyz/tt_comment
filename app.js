@@ -123,6 +123,44 @@ async function refreshUsage() {
     }
 }
 
+
+let ttsEnabled = false;
+let ttsQueue = 0;
+function speakComment(msg, comment) {
+    if (!ttsEnabled || !comment || document.hidden) return;
+    if (!('speechSynthesis' in window)) return;
+    const ct = msg.common && msg.common.createTime
+        ? Number(msg.common.createTime) : 0;
+    if (ct && Date.now() - ct > 30000) return;
+    if (ttsQueue >= 3) return;
+    const text = String(comment).slice(0, 80);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+    u.rate = 1.15;
+    ttsQueue++;
+    u.onend = u.onerror = () => { ttsQueue = Math.max(0, ttsQueue - 1); };
+    window.speechSynthesis.speak(u);
+}
+function setupTtsButton() {
+    const btn = document.getElementById('ttsButton');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        ttsEnabled = !ttsEnabled;
+        btn.textContent = ttsEnabled ? '🔊' : '🔇';
+        btn.classList.toggle('audioOff', !ttsEnabled);
+        btn.title = ttsEnabled ? '読み上げON' : '読み上げOFF';
+        if (!ttsEnabled && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            ttsQueue = 0;
+        }
+        if (ttsEnabled && 'speechSynthesis' in window) {
+            const u = new SpeechSynthesisUtterance('読み上げオン');
+            u.lang = 'ja-JP';
+            window.speechSynthesis.speak(u);
+        }
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2394,6 +2432,7 @@ $(document).ready(
         );
 
         setupNotifyButton();
+        setupTtsButton();
 
 
         $('#viewerMenuButton').click(
@@ -4544,6 +4583,7 @@ receiver.on(
             }
         }
 
+        speakComment(msg, comment);
         addChatItem(
             '',
             msg,
