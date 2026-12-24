@@ -1210,19 +1210,10 @@ class LiveReceiver {
       return;
     }
 
-    const hadBuffer = this.buffer.length > 0;
-    const hadShown =
-      this._restoredShown || !!this.roomId;
-
-    this.buffer = [];
+    // 配信が変わっても履歴は消さない（過去分として残す）
     this.bufferRoomId = roomId;
     this.roomId = roomId;
-    this._restoredShown = false;
     this.saveBuffer();
-
-    if (hadBuffer || hadShown) {
-      this.emitLocal('restoreClear', null);
-    }
   }
 
   pushBuffer(kind, data) {
@@ -1232,8 +1223,7 @@ class LiveReceiver {
     if (
       !this.started ||
       !data ||
-      !this.roomId ||
-      this.bufferRoomId !== this.roomId
+      !this.roomId
     ) {
       return;
     }
@@ -1511,6 +1501,6 @@ class LiveReceiver {
   }
 }
 
-LiveReceiver.BUFFER_MAX = 300;
+LiveReceiver.BUFFER_MAX = 2000;
 LiveReceiver.RETRY_BASE_MS = 1000;
 LiveReceiver.RETRY_MAX_MS = 30000;
