@@ -275,6 +275,49 @@ function setupSettingsFile() {
     });
 }
 
+
+const giftRank = new Map();
+function recordGiftRank(data) {
+    const coins = Number(data.diamondCount || 0) *
+        Number(data.repeatCount || 1);
+    if (!coins) return;
+    const user = data.user || {};
+    const id = user.uniqueId || user.userId || user.nickname || '?';
+    const cur = giftRank.get(id) || {
+        name: user.nickname || id, id: id, coins: 0, count: 0
+    };
+    cur.coins += coins;
+    cur.count++;
+    giftRank.set(id, cur);
+    renderGiftRank();
+}
+function renderGiftRank() {
+    const el = document.getElementById('giftRankList');
+    if (!el) return;
+    const rows = [...giftRank.values()]
+        .sort((a, b) => b.coins - a.coins).slice(0, 20);
+    if (!rows.length) {
+        el.textContent = 'まだギフトがありません';
+        return;
+    }
+    const medal = ['🥇', '🥈', '🥉'];
+    el.innerHTML = rows.map((r, i) =>
+        '<div class="rankRow"><span>' + (medal[i] || (i + 1) + '位') +
+        '</span><span class="rankName">' +
+        String(r.name).replace(/</g, '&lt;') +
+        '</span><b>' + r.coins.toLocaleString() + 'コイン</b></div>'
+    ).join('');
+}
+function setupGiftRankButton() {
+    const btn = document.getElementById('giftRankButton');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        openViewerMenu();
+        renderGiftRank();
+        refreshUsage();
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2557,6 +2600,7 @@ $(document).ready(
         setupTtsButton();
         setupVolumeSettings();
         setupSettingsFile();
+        setupGiftRankButton();
 
 
         $('#viewerMenuButton').click(
@@ -4545,6 +4589,7 @@ receiver.on(
                 msg.viewerCount;
 
             updateRoomStats();
+            recordGiftRank(data);
         }
 
 
@@ -4745,6 +4790,7 @@ receiver.on(
 
 
             updateRoomStats();
+            recordGiftRank(data);
         }
 
 
