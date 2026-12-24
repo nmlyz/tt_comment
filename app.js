@@ -101,6 +101,28 @@ async function unregisterPush() {
     } catch (e) {}
 }
 
+
+async function refreshUsage() {
+    const el = document.getElementById('usageText');
+    if (!el) return;
+    let local = 0;
+    try {
+        const day = new Date().toISOString().slice(0, 10);
+        local = Number(window.localStorage.getItem(
+            'ttc_local_connects_' + day) || 0);
+    } catch (e) {}
+    try {
+        const resp = await fetch(PUSH_WORKER_URL + '/usage');
+        const u = await resp.json();
+        el.innerHTML =
+            '見張りの接続: <b>' + (u.connects || 0) + ' / 1500回</b><br>' +
+            'この端末の接続: <b>' + local + '回</b>（上の1500回を共有）<br>' +
+            '通知送信: <b>' + (u.pushes || 0) + ' / 100000回</b>';
+    } catch (e) {
+        el.textContent = '取得できませんでした';
+    }
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2375,7 +2397,10 @@ $(document).ready(
 
 
         $('#viewerMenuButton').click(
-            openViewerMenu
+            function () {
+                openViewerMenu();
+                refreshUsage();
+            }
         );
 
 
@@ -2467,6 +2492,13 @@ function connect() {
     receiver.start(
         uniqueId
     );
+
+    try {
+        const day = new Date().toISOString().slice(0, 10);
+        const key = 'ttc_local_connects_' + day;
+        const n = Number(window.localStorage.getItem(key) || 0) + 1;
+        window.localStorage.setItem(key, String(n));
+    } catch (e) {}
 
     registerPush();
 }
