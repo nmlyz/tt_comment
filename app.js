@@ -211,32 +211,52 @@ function setupVolumeSettings() {
 
 function exportSettingsText() {
     const idInput = document.getElementById('uniqueIdInput');
-    const lines = [
-        'tt_comment設定 v1',
-        'BGM音量=' + bgmVolumePct,
-        'SE音量=' + seVolumePct,
-        'ID=' + (idInput ? idInput.value.trim() : '')
-    ];
+    const obj = {
+        b: bgmVolumePct,
+        s: seVolumePct,
+        i: idInput ? idInput.value.trim() : ''
+    };
     ['showChats', 'showJoins', 'showGifts', 'showLikes'].forEach((k) => {
         if (window.settings && window.settings[k] !== undefined) {
-            lines.push(k + '=' + window.settings[k]);
+            obj[k] = window.settings[k];
         }
     });
-    return lines.join('\n');
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = '';
+    bytes.forEach((c) => { bin += String.fromCharCode(c); });
+    return 'TTC1.' + btoa(bin)
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function importSettingsText(text) {
     let applied = 0;
-    String(text).split(/\r?\n/).forEach((line) => {
+    const t = String(text).trim();
+    if (t.startsWith('TTC1.')) {
+        try {
+            const b64 = t.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(b64);
+            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            const obj = JSON.parse(new TextDecoder().decode(bytes));
+            const lines = [];
+            if (obj.b !== undefined) lines.push('BGM=' + obj.b);
+            if (obj.s !== undefined) lines.push('SE=' + obj.s);
+            if (obj.i) lines.push('ID=' + obj.i);
+            ['showChats','showJoins','showGifts','showLikes'].forEach((k) => {
+                if (obj[k] !== undefined) lines.push(k + '=' + obj[k]);
+            });
+            return importSettingsText(lines.join('\n'));
+        } catch (e) { return 0; }
+    }
+    t.split(/\r?\n/).forEach((line) => {
         const m = line.match(/^\s*([^=]+)\s*=\s*(.*)\s*$/);
         if (!m) return;
         const key = m[1].trim();
         const val = m[2].trim();
-        if (key === 'BGM音量' && !isNaN(Number(val))) {
+        if ((key === 'BGM' || key === 'BGM音量') && !isNaN(Number(val))) {
             bgmVolumePct = Math.max(0, Math.min(100, Number(val)));
             try { window.localStorage.setItem('ttc_bgm_volume', String(bgmVolumePct)); } catch (e) {}
             if (bgmAudio) bgmAudio.volume = getBgmVolume();
             applied++;
-        } else if (key === 'SE音量' && !isNaN(Number(val))) {
+        } else if ((key === 'SE' || key === 'SE音量') && !isNaN(Number(val))) {
             seVolumePct = Math.max(0, Math.min(100, Number(val)));
             try { window.localStorage.setItem('ttc_se_volume', String(seVolumePct)); } catch (e) {}
             if (giftMasterGain) giftMasterGain.gain.value = getSeVolume();
