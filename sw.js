@@ -6,11 +6,17 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then((list) => {
-        for (const c of list) {
-          if ('focus' in c) return c.focus();
-        }
         const tg = e.notification.data && e.notification.data.target;
-        return self.clients.openWindow(tg ? './' + tg : './');
+        const ts = e.notification.data && e.notification.data.ts;
+        for (const c of list) {
+          if ('focus' in c) {
+            c.postMessage({ type: 'notifyTap', ts: ts, target: tg });
+            return c.focus();
+          }
+        }
+        return self.clients.openWindow(
+          './?username=' + encodeURIComponent(tg || '') +
+          (ts ? '&notifyTs=' + ts : ''));
       })
   );
 });
@@ -24,7 +30,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(data.title || 'tt_comment', {
       body: data.body || '',
       tag: 'tt_comment_' + (data.target || ''),
-      data: { target: data.target || '' }
+      data: { target: data.target || '', ts: data.ts || 0 }
     })
   );
 });
