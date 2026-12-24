@@ -2505,6 +2505,15 @@ $(document).ready(
 
         loadUrlSettings();
 
+        if (!window.settings.username) {
+            try {
+                window.settings.username =
+                    window.localStorage.getItem('ttc_last_id') || '';
+            } catch (e) {}
+        }
+        if (window.settings.username) {
+            $('#uniqueIdInput').val(window.settings.username);
+        }
 
         setupReceiverUi();
 
