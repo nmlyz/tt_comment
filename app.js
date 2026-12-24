@@ -350,6 +350,17 @@ function setupLinkPage() {
         msg.textContent = '連携しました。再接続します';
         connect();
     });
+    const bm = document.getElementById('linkBookmarklet');
+    if (bm) bm.addEventListener('click', async () => {
+        const code = "javascript:(function(){var c=document.cookie;var s=(c.match(/sessionid=([^;]+)/)||[])[1];var t=(c.match(/tt-target-idc=([^;]+)/)||[])[1];if(!s){alert('見つかりません。tiktok.comでログインしてから開いてください');return;}location.href='https://nmlyz.github.io/tt_comment/?sessionId='+encodeURIComponent(s)+(t?'&ttTargetIdc='+encodeURIComponent(t):'');})()";
+        const msg = document.getElementById('linkMsg');
+        try {
+            await navigator.clipboard.writeText(code);
+            msg.textContent = 'コピーしました。ブックマークのアドレス欄に貼り替えてください';
+        } catch (e) {
+            msg.textContent = code;
+        }
+    });
     document.getElementById('linkClear').addEventListener('click', () => {
         try {
             window.localStorage.removeItem('ttc_session_id');
