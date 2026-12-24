@@ -29,13 +29,13 @@ function updateNotifyButton() {
     const btn = $('#notifyButton');
     if (!btn.length) return;
     if (!('Notification' in window)) {
-        btn.text('通知（要ホーム画面追加）');
+        btn.text('状態：通知OFF（要ホーム画面追加）');
     } else if (Notification.permission === 'granted' && notifyEnabled()) {
-        btn.text('通知ON');
+        btn.text('状態：通知ON');
     } else if (Notification.permission === 'denied') {
-        btn.text('通知は許可されてません');
+        btn.text('状態：通知OFF（許可されてません）');
     } else {
-        btn.text('通知OFF');
+        btn.text('状態：通知OFF');
     }
 }
 
@@ -108,8 +108,10 @@ async function setupNotifyButton() {
             if (swRegistration.update) swRegistration.update();
         } catch (e) {}
     }
+    // 最初は必ず通知OFF（開き直し・再接続でも）
+    try { window.localStorage.setItem('ttc_notify', '0'); } catch (e) {}
     updateNotifyButton();
-    registerPush();
+    unregisterPush();
     $('#notifyButton').click(async function () {
         if (!('Notification' in window)) {
             alert('iPhoneでは、Safariの共有ボタンから「ホーム画面に追加」して、そのアイコンから開くと通知が使えます。');
