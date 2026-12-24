@@ -1152,3 +1152,11 @@ body {
 
 .rankRow { display:flex; gap:10px; align-items:center; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.06); }
 .rankName { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+
+.settingsToggle {
+    width:100%; display:flex; justify-content:space-between; align-items:center;
+    background:rgba(255,255,255,.06); color:#e8ecf4;
+    border:1px solid rgba(255,255,255,.12); border-radius:14px;
+    padding:14px 16px; font-size:16px; font-weight:700; margin-bottom:8px;
+}
