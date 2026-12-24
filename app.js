@@ -319,6 +319,47 @@ if ('serviceWorker' in navigator) {
     });
 }
 
+
+function updateLinkStatus() {
+    const el = document.getElementById('linkStatus');
+    if (!el) return;
+    let linked = false;
+    try {
+        linked = !!window.localStorage.getItem('ttc_session_id');
+    } catch (e) {}
+    el.textContent = linked ? '状態：連携済み' : '状態：未連携';
+}
+function setupLinkPage() {
+    const save = document.getElementById('linkSave');
+    if (!save) return;
+    updateLinkStatus();
+    save.addEventListener('click', () => {
+        const sid = document.getElementById('linkSessionId').value.trim();
+        const idc = document.getElementById('linkTargetIdc').value.trim();
+        const msg = document.getElementById('linkMsg');
+        if (!sid) {
+            msg.textContent = 'sessionidを貼ってください';
+            return;
+        }
+        try {
+            window.localStorage.setItem('ttc_session_id', sid);
+            if (idc) window.localStorage.setItem('ttc_tt_target_idc', idc);
+        } catch (e) {}
+        document.getElementById('linkSessionId').value = '';
+        updateLinkStatus();
+        msg.textContent = '連携しました。再接続します';
+        connect();
+    });
+    document.getElementById('linkClear').addEventListener('click', () => {
+        try {
+            window.localStorage.removeItem('ttc_session_id');
+            window.localStorage.removeItem('ttc_tt_target_idc');
+        } catch (e) {}
+        updateLinkStatus();
+        document.getElementById('linkMsg').textContent = '連携を解除しました';
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2630,6 +2671,7 @@ $(document).ready(
         setupSettingsFile();
         setupGiftRankButton();
         setupSettingsToggle();
+        setupLinkPage();
 
 
         $('#viewerMenuButton').click(
