@@ -976,3 +976,23 @@ body {
     #copyUrlButton, #notifyButton { padding: 0 8px; font-size: 11px; }
     #deviceIdText { display: none; }
 }
+
+
+/* 裏の間に来たコメント: エメラルドグリーンの外枠 */
+.chatcontainer > div.bgComment {
+    border: 2px solid #00c896;
+    border-radius: 12px;
+    margin: 4px 6px;
+    transition: border-color 0.6s ease;
+}
+/* 音オフは赤くしない（左右とも同じ見た目） */
+#giftAudioButton.audioOff,
+#bgmButton.audioOff {
+    background: rgba(255, 255, 255, 0.09);
+    color: #e8ecf4;
+    opacity: 0.55;
+}
+#giftAutoScrollButton.autoScrollOff {
+    background: rgba(254, 44, 85, 0.85);
+    color: #ffffff;
+}
