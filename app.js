@@ -202,6 +202,73 @@ function setupVolumeSettings() {
         () => playSample(NORMAL_GIFT_AUDIO_URL, getSeVolume(), 3));
 }
 
+
+function exportSettingsText() {
+    const idInput = document.getElementById('uniqueIdInput');
+    const lines = [
+        'tt_comment設定 v1',
+        'BGM音量=' + bgmVolumePct,
+        'SE音量=' + seVolumePct,
+        'ID=' + (idInput ? idInput.value.trim() : '')
+    ];
+    ['showChats', 'showJoins', 'showGifts', 'showLikes'].forEach((k) => {
+        if (window.settings && window.settings[k] !== undefined) {
+            lines.push(k + '=' + window.settings[k]);
+        }
+    });
+    return lines.join('\n');
+}
+function importSettingsText(text) {
+    let applied = 0;
+    String(text).split(/\r?\n/).forEach((line) => {
+        const m = line.match(/^\s*([^=]+)\s*=\s*(.*)\s*$/);
+        if (!m) return;
+        const key = m[1].trim();
+        const val = m[2].trim();
+        if (key === 'BGM音量' && !isNaN(Number(val))) {
+            bgmVolumePct = Math.max(0, Math.min(100, Number(val)));
+            try { window.localStorage.setItem('ttc_bgm_volume', String(bgmVolumePct)); } catch (e) {}
+            if (bgmAudio) bgmAudio.volume = getBgmVolume();
+            applied++;
+        } else if (key === 'SE音量' && !isNaN(Number(val))) {
+            seVolumePct = Math.max(0, Math.min(100, Number(val)));
+            try { window.localStorage.setItem('ttc_se_volume', String(seVolumePct)); } catch (e) {}
+            if (giftMasterGain) giftMasterGain.gain.value = getSeVolume();
+            applied++;
+        } else if (key === 'ID' && val) {
+            const idInput = document.getElementById('uniqueIdInput');
+            if (idInput) idInput.value = val.replace(/^@/, '');
+            applied++;
+        } else if (['showChats','showJoins','showGifts','showLikes'].includes(key)) {
+            window.settings[key] = val;
+            applied++;
+        }
+    });
+    setupVolumeSettings();
+    return applied;
+}
+function setupSettingsFile() {
+    const area = document.getElementById('settingsText');
+    const msg = document.getElementById('settingsMsg');
+    if (!area) return;
+    document.getElementById('settingsExport').addEventListener('click', async () => {
+        area.value = exportSettingsText();
+        try {
+            await navigator.clipboard.writeText(area.value);
+            msg.textContent = 'コピーしました。メモ等に貼って保存してください';
+        } catch (e) {
+            area.select();
+            msg.textContent = '上の文字をコピーして保存してください';
+        }
+    });
+    document.getElementById('settingsImport').addEventListener('click', () => {
+        const n = importSettingsText(area.value);
+        msg.textContent = n
+            ? n + '件の設定を復元しました'
+            : '読み取れる設定がありませんでした';
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2483,6 +2550,7 @@ $(document).ready(
         setupNotifyButton();
         setupTtsButton();
         setupVolumeSettings();
+        setupSettingsFile();
 
 
         $('#viewerMenuButton').click(
