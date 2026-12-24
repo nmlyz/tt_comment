@@ -1164,3 +1164,9 @@ body {
 
 .head { position:relative; z-index:1001; }
 .viewerMenuButton { position:relative; z-index:1002; touch-action:manipulation; }
+
+
+.viewerSideMenu { z-index: 1005; }
+.viewerMenuOverlay { z-index: 1004; }
+.head { z-index: 10; }
+.viewerMenuButton { z-index: 11; }
