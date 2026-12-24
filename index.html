@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="favicon.ico">
-    <link rel="stylesheet" href="style.css?v=20261224-18">
+    <link rel="stylesheet" href="style.css?v=20261224-19">
 
     <script
         src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"
@@ -40,8 +40,8 @@
         referrerpolicy="no-referrer"
     ></script>
 
-    <script src="connection.js?v=20261224-18"></script>
-    <script src="app.js?v=20261224-18"></script>
+    <script src="connection.js?v=20261224-19"></script>
+    <script src="app.js?v=20261224-19"></script>
 </head>
 
 <body>
@@ -101,12 +101,9 @@
 
         <div class="usageBox">
             <div class="usageTitle">設定ファイル</div>
-            <textarea id="settingsText" rows="5"
-                placeholder="ここに設定を貼り付けると復元できます"
-                style="width:100%;background:rgba(255,255,255,.06);color:#e8ecf4;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px;font-size:12px;"></textarea>
             <div class="volRow">
-                <button id="settingsExport" type="button">書き出してコピー</button>
-                <button id="settingsImport" type="button">貼り付けた設定を復元</button>
+                <button id="settingsExport" type="button">設定をコピー</button>
+                <button id="settingsImport" type="button">設定を復元</button>
             </div>
             <div id="settingsMsg"></div>
         </div>
@@ -117,6 +114,7 @@
         </div>
         </div>
 
+        <div id="menuBelow">
         <div class="usageBox">
             <div class="usageTitle">ギフトランキング（この配信）</div>
             <div id="giftRankList">まだギフトがありません</div>
@@ -126,6 +124,7 @@
             <div class="usageTitle">視聴者一覧（上位20人）</div>
             <div id="viewerCountText" class="viewerCountText">視聴者数: 0</div>
             <div id="viewerList" class="viewerList"></div>
+        </div>
         </div>
 
     </div>
