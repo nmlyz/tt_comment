@@ -5163,6 +5163,7 @@ function renderRestoredItems(items) {
     }
 
 
+    giftRank.clear();
     items.forEach(item => {
 
         if (!item || !item.data) {
@@ -5205,6 +5206,7 @@ function renderRestoredItems(items) {
             addGiftItem(
                 data
             );
+            recordGiftRank(data);
 
         } else if (
             item.kind === 'social'
