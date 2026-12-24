@@ -274,88 +274,27 @@ function importSettingsText(text) {
     return applied;
 }
 function setupSettingsFile() {
-    const area = document.getElementById('settingsText');
     const msg = document.getElementById('settingsMsg');
-    if (!area) return;
     document.getElementById('settingsExport').addEventListener('click', async () => {
-        area.value = exportSettingsText();
         try {
-            await navigator.clipboard.writeText(area.value);
-            msg.textContent = 'コピーしました。メモ等に貼って保存してください';
+            await navigator.clipboard.writeText(exportSettingsText());
+            msg.textContent = 'コピーしました';
         } catch (e) {
-            area.select();
-            msg.textContent = '上の文字をコピーして保存してください';
+            msg.textContent = 'コピーできませんでした';
         }
     });
-    document.getElementById('settingsImport').addEventListener('click', () => {
-        const n = importSettingsText(area.value);
-        msg.textContent = n
-            ? n + '件の設定を復元しました'
-            : '読み取れる設定がありませんでした';
+    document.getElementById('settingsImport').addEventListener('click', async () => {
+        try {
+            const text = await navigator.clipboard.readText();
+            const n = importSettingsText(text);
+            msg.textContent = n
+                ? n + '件の設定を復元しました'
+                : 'クリップボードに設定がありませんでした';
+        } catch (e) {
+            msg.textContent = 'クリップボードを読めませんでした';
+        }
     });
 }
-
-
-const giftRank = new Map();
-function recordGiftRank(data) {
-    const coins = Number(data.diamondCount || 0) *
-        Number(data.repeatCount || 1);
-    if (!coins) return;
-    const user = data.user || {};
-    const id = user.uniqueId || user.userId || user.nickname || '?';
-    const cur = giftRank.get(id) || {
-        name: user.nickname || id, id: id, coins: 0, count: 0
-    };
-    cur.coins += coins;
-    cur.count++;
-    giftRank.set(id, cur);
-    renderGiftRank();
-}
-function renderGiftRank() {
-    const el = document.getElementById('giftRankList');
-    if (!el) return;
-    const rows = [...giftRank.values()]
-        .sort((a, b) => b.coins - a.coins).slice(0, 20);
-    if (!rows.length) {
-        el.textContent = 'まだギフトがありません';
-        return;
-    }
-    const medal = ['🥇', '🥈', '🥉'];
-    el.innerHTML = rows.map((r, i) =>
-        '<div class="rankRow"><span>' + (medal[i] || (i + 1) + '位') +
-        '</span><span class="rankName">' +
-        String(r.name).replace(/</g, '&lt;') +
-        '</span><b>' + r.coins.toLocaleString() + 'コイン</b></div>'
-    ).join('');
-}
-function setupGiftRankButton() {
-    const btn = document.getElementById('giftRankButton');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-        openViewerMenu();
-        const sec = document.getElementById('settingsSection');
-        if (sec) sec.style.display = 'block';
-        const arrow = document.getElementById('settingsArrow');
-        if (arrow) arrow.textContent = '⌄';
-        renderGiftRank();
-        refreshUsage();
-    });
-}
-
-
-function setupSettingsToggle() {
-    const btn = document.getElementById('settingsToggle');
-    const sec = document.getElementById('settingsSection');
-    const arrow = document.getElementById('settingsArrow');
-    if (!btn || !sec) return;
-    btn.addEventListener('click', () => {
-        const open = sec.style.display !== 'none';
-        sec.style.display = open ? 'none' : 'block';
-        arrow.textContent = open ? '›' : '⌄';
-        if (!open) { renderGiftRank(); refreshUsage(); }
-    });
-}
-
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -4373,6 +4312,23 @@ function addChatItem(
    VIEWERS
 ========================================================= */
 
+
+function noteViewer(user) {
+    if (!user) return;
+    const id = user.uniqueId || user.displayId || user.userId || user.id;
+    if (!id) return;
+    if (!viewerMap.has(String(id))) {
+        viewerMap.set(String(id), {
+            nickname: user.nickname || String(id),
+            displayId: user.uniqueId || user.displayId || '',
+            avatar: (user.profilePictureUrl) ||
+                (user.avatarThumb && user.avatarThumb.urlList &&
+                 user.avatarThumb.urlList[0]) || ''
+        });
+        updateViewerList();
+    }
+}
+
 function updateViewersFromRoomUser(msg) {
 
     if (
@@ -4629,6 +4585,7 @@ receiver.on(
 
             updateRoomStats();
             recordGiftRank(data);
+            noteViewer(data.user);
         }
 
 
@@ -4791,6 +4748,7 @@ receiver.on(
             }
         }
 
+        noteViewer(msg.user);
         speakComment(msg, comment);
         addChatItem(
             '',
@@ -4830,6 +4788,7 @@ receiver.on(
 
             updateRoomStats();
             recordGiftRank(data);
+            noteViewer(data.user);
         }
 
 
@@ -5227,6 +5186,7 @@ function renderRestoredItems(items) {
                 data
             );
             recordGiftRank(data);
+            noteViewer(data.user);
 
         } else if (
             item.kind === 'social'
