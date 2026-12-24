@@ -295,6 +295,30 @@ function setupSettingsFile() {
         }
     });
 }
+
+let notifyFrameTs = 0;
+function applyNotifyFrame(ts) {
+    if (!ts) return;
+    notifyFrameTs = Number(ts);
+    document.querySelectorAll('.chatcontainer > div[data-ts]').forEach((el) => {
+        if (Number(el.dataset.ts) >= notifyFrameTs) {
+            el.classList.add('bgComment');
+        }
+    });
+    setTimeout(() => {
+        document.querySelectorAll('.bgComment').forEach((el) =>
+            el.classList.remove('bgComment'));
+        notifyFrameTs = 0;
+    }, 10000);
+}
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'notifyTap') {
+            applyNotifyFrame(e.data.ts);
+        }
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -2513,6 +2537,12 @@ $(document).ready(
         }
         if (window.settings.username) {
             $('#uniqueIdInput').val(window.settings.username);
+        }
+        const notifyTsParam = new URLSearchParams(
+            window.location.search).get('notifyTs');
+        if (notifyTsParam) {
+            notifyFrameTs = Number(notifyTsParam);
+            setTimeout(() => applyNotifyFrame(notifyTsParam), 1500);
         }
 
         setupReceiverUi();
@@ -4755,6 +4785,11 @@ receiver.on(
             '';
 
 
+        if (notifyFrameTs) {
+            const nct = msg.common && msg.common.createTime
+                ? Number(msg.common.createTime) : Date.now();
+            if (nct >= notifyFrameTs) msg.__bg = true;
+        }
         if (document.hidden) {
             queueHiddenComment(msg, comment);
             msg.__bg = true;
@@ -5188,6 +5223,9 @@ function renderRestoredItems(items) {
             }
 
 
+            if (notifyFrameTs && item.ts && item.ts >= notifyFrameTs) {
+                data.__bg = true;
+            }
             addChatItem(
                 '',
                 data,
