@@ -360,6 +360,23 @@ function setupLinkPage() {
     });
 }
 
+
+function setupSettingsToggle() {
+    const btn = document.getElementById('settingsToggle');
+    const sec = document.getElementById('settingsSection');
+    const arrow = document.getElementById('settingsArrow');
+    if (!btn || !sec || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', () => {
+        const open = sec.style.display !== 'none';
+        sec.style.display = open ? 'none' : 'block';
+        const below = document.getElementById('menuBelow');
+        if (below) below.style.display = open ? 'block' : 'none';
+        if (arrow) arrow.textContent = open ? '›' : '⌄';
+        if (!open) refreshUsage();
+    });
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
