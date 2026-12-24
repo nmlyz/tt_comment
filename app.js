@@ -39,6 +39,57 @@ function updateNotifyButton() {
     }
 }
 
+
+/* サーバー側見張り役へのプッシュ登録。
+   開いているIDをそのまま見張り対象にする（固定しない）。
+   人に渡しても、その人の端末・その人のIDで登録される。 */
+const PUSH_WORKER_URL = 'https://tt-comment-watch.nmlyz.workers.dev';
+const VAPID_PUBLIC = 'BEmYUk-aILUwP2Nu7tKlyjFPsTmJFjyPRgoo-IhQxwgntZb7EbLc_h6cZhMveL0zs2tvTxLL5JjkevBzT806vEA';
+
+function urlB64ToUint8(base64) {
+    const padding = '='.repeat((4 - base64.length % 4) % 4);
+    const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(b64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+}
+
+async function registerPush() {
+    if (!swRegistration || !('PushManager' in window)) return;
+    if (!notifyEnabled()) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+        let sub = await swRegistration.pushManager.getSubscription();
+        if (!sub) {
+            sub = await swRegistration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlB64ToUint8(VAPID_PUBLIC)
+            });
+        }
+        const target = normalizeUniqueId(
+            window.settings.username || $('#uniqueIdInput').val() || '');
+        await fetch(PUSH_WORKER_URL + '/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sub: sub.toJSON(), target: target || null })
+        });
+    } catch (e) {}
+}
+
+async function unregisterPush() {
+    if (!swRegistration || !('PushManager' in window)) return;
+    try {
+        const sub = await swRegistration.pushManager.getSubscription();
+        if (!sub) return;
+        await fetch(PUSH_WORKER_URL + '/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sub: sub.toJSON(), target: null })
+        });
+    } catch (e) {}
+}
+
 async function setupNotifyButton() {
     if ('serviceWorker' in navigator) {
         try {
@@ -47,6 +98,7 @@ async function setupNotifyButton() {
         } catch (e) {}
     }
     updateNotifyButton();
+    registerPush();
     $('#notifyButton').click(async function () {
         if (!('Notification' in window)) {
             alert('iPhoneでは、Safariの共有ボタンから「ホーム画面に追加」して、そのアイコンから開くと通知が使えます。');
@@ -55,6 +107,7 @@ async function setupNotifyButton() {
         if (notifyEnabled() && Notification.permission === 'granted') {
             try { window.localStorage.setItem('ttc_notify', '0'); } catch (e) {}
             updateNotifyButton();
+            unregisterPush();
             return;
         }
         const perm = await Notification.requestPermission();
@@ -63,6 +116,7 @@ async function setupNotifyButton() {
         } catch (e) {}
         updateNotifyButton();
         if (perm === 'granted') {
+            registerPush();
             // 届くかその場で分かるようテスト通知を出す
             try {
                 if (swRegistration && swRegistration.showNotification) {
@@ -2363,6 +2417,8 @@ function connect() {
     receiver.start(
         uniqueId
     );
+
+    registerPush();
 }
 
 
